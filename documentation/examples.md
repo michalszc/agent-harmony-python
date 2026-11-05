@@ -5,7 +5,7 @@
 The [Game of Life README](https://github.com/michalszc/agent-harmony-python/tree/master/examples/game_of_life)
 covers setup, the input format, and bundled starting boards.
 
-From the repository root, run one generation on the 10 × 10 board.
+From the repository root, run one epoch on the 10 × 10 board.
 
 ```bash
 .venv/bin/python examples/game_of_life/main.py 1 examples/game_of_life/initial_states/10.txt 10

@@ -18,13 +18,13 @@ make PYTHON=.venv/bin/python install
 
 ## Run
 
-From the repository root, run one generation on the 10 × 10 board.
+From the repository root, run one epoch on the 10 × 10 board.
 
 ```bash
 .venv/bin/python examples/game_of_life/main.py 1 examples/game_of_life/initial_states/10.txt 10
 ```
 
-The arguments are the number of generations, the initial state file, and the
+The arguments are the number of epochs, the initial state file, and the
 board size. The file must have one row per line and one `0` or `1` per cell,
 where `1` means alive. The program prints the final board in the same format.
 
