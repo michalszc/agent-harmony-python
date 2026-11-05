@@ -42,7 +42,7 @@ print(agent_harmony.__version__)  # 0.0.0
 
 ## Examples
 
-- [Headless Game of Life](examples/game_of_life.py)
+[Browse examples](examples/)
 
 ## Contributing
 

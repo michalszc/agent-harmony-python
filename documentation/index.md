@@ -8,5 +8,4 @@ Agent-Harmony C++ handles spatial queries and event ordering.
 
 Start with [installation](getting-started/installation.md) and the
 [quick start](getting-started/quickstart.md). The [API reference](reference/index.md)
-covers `Field` and `Schedule`, and [examples](examples.md) includes a headless
-Game of Life model.
+covers `Field` and `Schedule`. See [examples](examples.md) for the Game of Life model.

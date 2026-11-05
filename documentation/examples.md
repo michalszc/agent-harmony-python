@@ -2,11 +2,13 @@
 
 ## Game of Life
 
-Run the example with the number of epochs, an input file, and the square
-board size.
+The [Game of Life README](https://github.com/michalszc/agent-harmony-python/tree/master/examples/game_of_life)
+covers setup, the input format, and bundled starting boards.
+
+From the repository root, run one generation on the 10 × 10 board.
 
 ```bash
-.venv/bin/python examples/game_of_life.py 100 board.txt 256
+.venv/bin/python examples/game_of_life/main.py 1 examples/game_of_life/initial_states/10.txt 10
 ```
 
 The input contains one row of `0` and `1` characters per line. The program
