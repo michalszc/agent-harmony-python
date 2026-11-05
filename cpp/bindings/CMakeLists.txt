@@ -1,4 +1,10 @@
-nanobind_add_module(_core NB_STATIC module.cpp field.cpp schedule.cpp)
+nanobind_add_module(_core NB_STATIC
+  module.cpp
+  schedule/bind_schedule.cpp
+  schedule/schedule.cpp
+  space/bind_field.cpp
+  space/field.cpp
+  space/field_bulk.cpp)
 target_link_libraries(_core PRIVATE agent_harmony_headers)
 target_compile_definitions(_core PRIVATE
   AGENT_HARMONY_VERSION="${PROJECT_VERSION}")
