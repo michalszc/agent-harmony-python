@@ -145,3 +145,61 @@ def test_one_batch_target_can_update_a_field_each_epoch() -> None:
     schedule.schedule_repeating(Batch(), 1)
     schedule.execute()
     assert grid.position(agent) == (3, 0)
+
+
+def test_schedule_bases_keep_required_methods_abstract() -> None:
+    with pytest.raises(TypeError, match="should_end"):
+        agent_harmony.BaseScheduleModel()  # type: ignore[abstract]
+    with pytest.raises(TypeError, match="step"):
+        agent_harmony.BaseScheduleTarget[Model]()  # type: ignore[abstract]
+
+
+def test_schedule_base_defaults_allow_repetition() -> None:
+    class State(agent_harmony.BaseScheduleModel):
+        count = 0
+
+        def should_end(self, epoch: int) -> bool:
+            return epoch >= 2
+
+    class Agent(agent_harmony.BaseScheduleTarget[State]):
+        def step(self, model: State) -> None:
+            model.count += 1
+
+    state = State()
+    agent = Agent()
+    assert agent.is_active() is True
+
+    schedule = agent_harmony.Schedule(state)
+    schedule.schedule_repeating(agent, 1)
+    schedule.execute()
+    assert state.count == 2
+
+
+def test_schedule_base_hooks_can_be_overridden() -> None:
+    trace: list[str] = []
+
+    class State(agent_harmony.BaseScheduleModel):
+        def should_end(self, epoch: int) -> bool:
+            return epoch >= 2
+
+        def before_step(self) -> None:
+            trace.append("before")
+
+        def after_step(self) -> None:
+            trace.append("after")
+
+    class Agent(agent_harmony.BaseScheduleTarget[State]):
+        def step(self, model: State) -> None:
+            trace.append("step")
+
+        def advance(self, model: State) -> None:
+            trace.append("advance")
+
+        def is_active(self) -> bool:
+            trace.append("active")
+            return False
+
+    schedule = agent_harmony.Schedule(State())
+    schedule.schedule_repeating(Agent(), 1)
+    schedule.execute()
+    assert trace == ["before", "step", "advance", "active", "after", "before", "after"]

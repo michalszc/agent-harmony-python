@@ -31,7 +31,13 @@ def test_package_is_typed() -> None:
 
 
 def test_sectional_imports_reexport_the_same_types() -> None:
-    from agent_harmony.schedule import Schedule, ScheduleModel, ScheduleTarget
+    from agent_harmony.schedule import (
+        BaseScheduleModel,
+        BaseScheduleTarget,
+        Schedule,
+        ScheduleModel,
+        ScheduleTarget,
+    )
     from agent_harmony.space import Field
     from agent_harmony.space.field import Field as SectionField
 
@@ -39,3 +45,5 @@ def test_sectional_imports_reexport_the_same_types() -> None:
     assert agent_harmony.Schedule is Schedule is _core.Schedule
     assert agent_harmony.ScheduleModel is ScheduleModel
     assert agent_harmony.ScheduleTarget is ScheduleTarget
+    assert agent_harmony.BaseScheduleModel is BaseScheduleModel
+    assert agent_harmony.BaseScheduleTarget is BaseScheduleTarget
