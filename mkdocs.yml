@@ -27,8 +27,13 @@ plugins:
       custom_templates: documentation/templates
       handlers:
         python:
+          paths: [src]
           options:
+            allow_inspection: false
             docstring_style: google
+            merge_init_into_class: true
+            show_signature_annotations: true
+            show_signature_type_parameters: true
             show_source: false
             show_root_heading: true
             show_symbol_type_heading: true
@@ -59,6 +64,9 @@ nav:
       - Overview: guides/index.md
   - API Reference:
       - Overview: reference/index.md
+      - Space:
+          - Field: reference/space/field.md
+      - Schedule: reference/schedule/index.md
   - Examples: examples.md
   - Troubleshooting: troubleshooting.md
   - Release Notes: release-notes.md

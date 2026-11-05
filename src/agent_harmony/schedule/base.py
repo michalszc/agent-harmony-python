@@ -4,25 +4,50 @@ from .protocols import ScheduleModel, ScheduleTarget
 
 
 class BaseScheduleModel(ScheduleModel):
-    """Model base with optional scheduler hooks."""
+    """Base class with no-op hooks before and after each batch.
+
+    Implement `should_end(epoch)` to decide when the simulation stops.
+    """
 
     __slots__ = ()
 
     def before_step(self) -> None:
-        """Do nothing before a batch by default."""
+        """Run before target steps, including when the event queue is empty.
+
+        Override this hook to prepare model state for the current epoch.
+        The default implementation leaves the model unchanged.
+        """
 
     def after_step(self) -> None:
-        """Do nothing after a batch by default."""
+        """Run after target advances and repeat decisions.
+
+        Override this hook to observe or update the model at the end of a batch.
+        The default implementation leaves the model unchanged.
+        """
 
 
 class BaseScheduleTarget[ModelT: ScheduleModel](ScheduleTarget[ModelT]):
-    """Target base with default advance and activity hooks."""
+    """Base class for targets that may advance and repeat.
+
+    Implement `step(model)` to define what the target does in a batch.
+    """
 
     __slots__ = ()
 
     def advance(self, model: ModelT, /) -> None:
-        """Leave the model and target unchanged by default."""
+        """Apply staged changes after all target steps in the batch.
+
+        The default implementation leaves the model and target unchanged.
+
+        Args:
+            model: Model state associated with the schedule.
+        """
 
     def is_active(self) -> bool:
-        """Keep repeating events active by default."""
+        """Decide whether to keep this repeating event after the batch.
+
+        Returns:
+            `True` by default. Override this hook to return `False` when the
+            event should stop repeating.
+        """
         return True

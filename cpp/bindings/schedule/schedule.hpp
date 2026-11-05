@@ -73,6 +73,8 @@ private:
     void close();
 
     Model model;
+    // The native queue borrows event pointers. Keep their Python callbacks alive
+    // through all phases of the selected batch.
     std::unordered_map<Event*, std::unique_ptr<Event>> events;
     std::optional<agh::Schedule<Model, Event>> native;
     std::size_t closed_epoch = 0;

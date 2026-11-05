@@ -121,6 +121,7 @@ void Schedule::enqueue(nb::object target, std::size_t time, std::size_t order, s
 }
 
 void Schedule::step_batch() {
+    // Upstream selects the batch and runs its step, advance, and repeat phases.
     native->step();
     // The native batch no longer holds these pointers. Extract before decref,
     // so a target finalizer can safely register another event.
@@ -152,6 +153,7 @@ void Schedule::execute() { run([&] { while (native->isActive()) step_batch(); })
 void Schedule::close() {
     if (!native) return;
     closed_epoch = native->getEpochs();
+    // Drop the queue before releasing its targets and the model.
     native.reset();
     model.retired = nullptr;
     auto removed_model = std::move(model);

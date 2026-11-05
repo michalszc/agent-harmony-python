@@ -137,7 +137,8 @@ void Field::apply_batch(nb::handle place, nb::handle place_at, nb::handle move, 
             throw nb::value_error("Cell is occupied");
     }
 
-    // Reserve and construct everything before changing grid membership.
+    // Validate and reserve before changing membership. Keep removed objects alive
+    // until both indexes and the grid agree, since decref can run Python finalizers.
     std::vector<decltype(agents)::node_type> removed;
     removed.reserve(departing.size());
     agents.reserve(agents.size() + new_agents.size());

@@ -57,6 +57,7 @@ private:
     template<class Value>
     nb::object snapshot(Value&& value) const;
 
+    // The map owns records at stable addresses. Both the grid and handles borrow them.
     std::unordered_map<PyObject*, NativeAgent> agents;
     std::unordered_map<std::uint64_t, NativeAgent*> handles;
     agh::Field<NativeAgent> grid;
