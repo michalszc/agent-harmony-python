@@ -1,6 +1,7 @@
 """Native Agent-Harmony bindings."""
 
 from collections.abc import Buffer, Sequence
+from typing import Protocol
 
 __version__: str
 
@@ -49,3 +50,27 @@ class Field[AgentT]:
         move: Buffer | None = None,
         remove: Buffer | None = None,
     ) -> None: ...
+
+class _ScheduleModel(Protocol):
+    def should_end(self, epoch: int, /) -> bool: ...
+
+class _ScheduleTarget[ModelT](Protocol):
+    def step(self, model: ModelT, /) -> None: ...
+
+class Schedule[ModelT: _ScheduleModel]:
+    def __init__(self, model: ModelT) -> None: ...
+    @property
+    def epoch(self) -> int: ...
+    def schedule_once(
+        self, target: _ScheduleTarget[ModelT], time: int, *, order: int = 0
+    ) -> None: ...
+    def schedule_repeating(
+        self,
+        target: _ScheduleTarget[ModelT],
+        time: int,
+        *,
+        order: int = 0,
+        interval: int = 1,
+    ) -> None: ...
+    def step(self) -> None: ...
+    def execute(self) -> None: ...
