@@ -1,5 +1,6 @@
 import gc
 import weakref
+from array import array
 from dataclasses import dataclass
 
 import pytest
@@ -69,3 +70,64 @@ def test_field_releases_agents_on_removal_and_cycle_collection() -> None:
     del cyclic, field
     gc.collect()
     assert reference() is None
+
+
+def test_bulk_snapshots_agree_with_scalar_queries() -> None:
+    field: agent_harmony.Field[Agent] = agent_harmony.Field(2, 1, toroidal=True)
+    first, second = Agent(1), Agent(1)
+    field.place(first, (0, 0))
+    field.place(second, (1, 0))
+
+    ids = field.cell_ids()
+    assert ids.readonly and ids.shape == (1, 2)
+    handle = ids[0, 0]
+    assert field.id_of(first) == handle
+    assert field.agent_by_id(handle) is first
+    counts = field.neighbor_counts(radius=99)
+    assert counts.readonly and counts.shape == ids.shape
+    assert counts[0, 0] == counts[0, 1] == 1
+    assert counts[0, 0] == len(field.neighbors((0, 0), radius=99))
+    field.remove(first)
+    assert field.id_of(first) is None and field.agent_by_id(handle) is None
+    field.place(first, (0, 0))
+    assert field.id_of(first) != handle
+    del field
+    assert ids[0, 0] == handle
+
+
+def test_bulk_updates_validate_before_mutation() -> None:
+    field: agent_harmony.Field[Agent] = agent_harmony.Field(3, 1, toroidal=True)
+    first, second, third = Agent(1), Agent(2), Agent(3)
+    field.apply_batch(place=(first, second), place_at=rows((0, 0), (1, 0)))
+    first_id = field.cell_ids()[0, 0]
+    second_id = field.cell_ids()[0, 1]
+    field.apply_batch(move=rows((first_id, 1, 0), (second_id, 0, 0)))
+    assert field.get((0, 0)) is second and field.get((1, 0)) is first
+
+    with pytest.raises(ValueError):
+        field.apply_batch(
+            move=rows((first_id, 2, 0)),
+            place=(third,),
+            place_at=rows((5, 0)),
+        )
+    with pytest.raises(ValueError):
+        field.apply_batch(place=(third,), place_at=rows((2, 0), (0, 0)))
+    with pytest.raises(TypeError):
+        field.apply_batch(remove=memoryview(b"invalid"))
+    with pytest.raises(ValueError):
+        field.apply_batch(remove=memoryview(array("Q", [first_id, first_id])))
+    assert field.get((1, 0)) is first and field.get((2, 0)) is None
+
+    field.apply_batch(
+        remove=memoryview(array("Q", [first_id])),
+        place=(third,),
+        place_at=rows((1, 0)),
+    )
+    assert field.get((1, 0)) is third
+    with pytest.raises(KeyError):
+        field.apply_batch(move=rows((first_id, 2, 0)))
+
+
+def rows(*values: tuple[int, ...]) -> memoryview:
+    data = array("Q", (value for row in values for value in row))
+    return memoryview(data).cast("B").cast("Q", (len(values), len(values[0])))

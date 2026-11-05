@@ -1,5 +1,7 @@
 """Native Agent-Harmony bindings."""
 
+from collections.abc import Buffer, Sequence
+
 __version__: str
 
 type Point = tuple[int, int]
@@ -33,3 +35,17 @@ class Field[AgentT]:
         moore: bool = True,
         include_center: bool = False,
     ) -> list[AgentT]: ...
+    def cell_ids(self) -> memoryview: ...
+    def neighbor_counts(
+        self, *, radius: int = 1, moore: bool = True, include_center: bool = False
+    ) -> memoryview: ...
+    def id_of(self, agent: AgentT) -> int | None: ...
+    def agent_by_id(self, handle: int) -> AgentT | None: ...
+    def apply_batch(
+        self,
+        *,
+        place: Sequence[AgentT] = (),
+        place_at: Buffer | None = None,
+        move: Buffer | None = None,
+        remove: Buffer | None = None,
+    ) -> None: ...
