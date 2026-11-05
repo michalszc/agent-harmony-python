@@ -126,7 +126,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          choco install make jq --yes --no-progress
+          choco install make --yes --no-progress
           Add-Content -LiteralPath $env:GITHUB_PATH -Value "$env:ProgramFiles\Git\bin"
           Add-Content -LiteralPath $env:GITHUB_PATH -Value "$env:ProgramFiles\Git\usr\bin"
       - name: Verify Bash resolution on Windows

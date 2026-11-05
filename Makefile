@@ -1,4 +1,4 @@
-.PHONY: help install install-tools install-dev install-wheel submodules check ci-check test test-verbose lint lint-fix format format-check type-check build check-build check-install wheels publish-test publish ci-publish validate-version release-metadata release-select-commit release docs docs-serve examples-check notebooks-check hooks-check clean
+.PHONY: help install install-tools install-dev install-wheel submodules check ci-check test test-verbose lint lint-fix format format-check type-check build check-build check-install wheels publish-test publish ci-publish validate-version release-metadata release-select-commit release docs docs-serve hooks-check clean
 .DEFAULT_GOAL := help
 
 # Prefer the existing environment; CI and callers may override explicitly.
@@ -38,7 +38,7 @@ endif
 install-wheel: ## Install a compatible wheel from dist without compiling
 	$(PYTHON) -m pip install --no-index --no-deps --only-binary=:all: --find-links dist agent-harmony
 
-check: lint format-check type-check test validate-version docs examples-check notebooks-check hooks-check ## Run local quality checks without publishing
+check: lint format-check type-check test validate-version docs hooks-check ## Run local quality checks without publishing
 
 ci-check: ## Run a check with a CI summary
 	@bash scripts/ci/run_check.sh "$(CHECK)"
@@ -103,12 +103,6 @@ docs: ## Build documentation with strict checks
 
 docs-serve: ## Preview documentation locally
 	$(PYTHON) -m mkdocs serve --dev-addr 127.0.0.1:8000
-
-examples-check: ## Run the minimal package example
-	$(PYTHON) examples/basic_usage.py
-
-notebooks-check: ## Validate saved notebook structure and outputs without executing cells
-	@bash scripts/validate_notebooks.sh
 
 hooks-check: ## Validate the pre-commit configuration without installing hooks
 	$(PYTHON) -m pre_commit validate-config

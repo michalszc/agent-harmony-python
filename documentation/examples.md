@@ -15,11 +15,3 @@ has an agent with an `alive` flag, and each agent has its own repeating event.
 In `step`, each agent reads its neighbors and computes its next state. Once
 all steps finish, the scheduler calls each agent's `advance` to publish the
 new state.
-
-## Installation checks
-
-- [Python example](https://github.com/michalszc/agent-harmony-python/blob/master/examples/basic_usage.py)
-  prints the installed package version. Run it with `make examples-check`.
-- [Basic usage notebook](https://github.com/michalszc/agent-harmony-python/blob/master/examples/basic_usage.ipynb)
-  shows the same metadata check. Run `make notebooks-check` to validate its
-  saved outputs and structure.

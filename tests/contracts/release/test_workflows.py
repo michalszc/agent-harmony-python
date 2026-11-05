@@ -357,7 +357,7 @@ def test_docs_configures_and_uploads_pages_during_build() -> None:
     assert [step["name"] for step in deploy["steps"]] == ["Deploy to GitHub Pages"]
 
 
-@pytest.mark.parametrize("name", ["ci", "cd", "docs", "notebooks"])
+@pytest.mark.parametrize("name", ["ci", "cd", "docs"])
 def test_workflows_install_through_make(name: str) -> None:
     steps = [step for job in workflow(name)["jobs"].values() for step in job["steps"]]
     installs = [step for step in steps if "Install" in step.get("name", "")]
@@ -389,13 +389,10 @@ def test_development_install_can_skip_hooks(install_hooks: str) -> None:
     assert ("pre_commit install" in result.stdout) is (install_hooks == "1")
 
 
-def test_workflows_use_make_for_summary_checks() -> None:
+def test_ci_uses_make_for_summary_checks() -> None:
     ci = workflow("ci")
     steps = ci["jobs"]["quality-checks"]["steps"]
     assert steps[-1]["run"] == 'make ci-check CHECK="${{ matrix.check }}"'
-    assert workflow("notebooks")["jobs"]["validate"]["steps"][-1]["run"] == (
-        "make ci-check CHECK=notebooks-check"
-    )
 
 
 @pytest.mark.parametrize("exit_code", [0, 1])

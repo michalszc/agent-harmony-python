@@ -32,9 +32,9 @@ For editable contributor builds and checks, follow the environment setup below.
 
 ## Environment setup
 
-Use CPython 3.12–3.14, Git, a C++20 compiler, CMake 3.29+, GNU Make, and `jq`.
+Use CPython 3.12–3.14, Git, a C++20 compiler, CMake 3.29+, and GNU Make.
 On Linux, install Python development headers. Windows source development uses
-Visual Studio C++ tools and Git Bash; Make and jq must be on PATH. Supported
+Visual Studio C++ tools and Git Bash. Make must be on PATH. Supported
 end users installing wheels need neither the compiler nor these developer tools.
 
 Reuse the existing `.venv`. New contributors without one may create it with
@@ -79,7 +79,8 @@ make ci-check CHECK=test
 ```
 
 `make check` runs Ruff lint/format checks, strict mypy, pytest, offline version
-validation, strict MkDocs, examples, notebook validation, and hook configuration.
+validation, strict MkDocs, and hook configuration. The test suite also exercises
+the Game of Life example.
 Use `make format` and `make lint-fix` for corrections. Tests cover package
 imports, native loading, typed resources, archive rejection, validation failures,
 and release identity/retry behavior. Publication tests replace external commands
@@ -95,10 +96,10 @@ with controlled fakes; they never upload anything.
 | `tests/contracts/` | Installed-package and repository infrastructure tests |
 | `documentation/` | MkDocs sources, API templates, and release notes |
 | `docs/` | Generated documentation, ignored by Git |
-| `examples/` | Maintained Python scripts and notebook examples |
+| `examples/` | Maintained Python examples |
 | `assets/` | Project assets |
 | `scripts/` | Build verification, validation, and release helpers |
-| `.github/workflows/` | CI, CD, docs, notebooks, releases, and maintenance |
+| `.github/workflows/` | CI, CD, docs, releases, and maintenance |
 
 The initial module includes an upstream header to verify integration and exposes
 only version metadata. Root CMake provides a header interface instead of invoking
@@ -111,17 +112,12 @@ submodule, update `external/README.md`, preserve its notices, rebuild, and run
 checks. Commit the changed gitlink with the integration change. Keep parent
 repository sources separate from external dependency sources.
 
-## Documentation and notebooks
+## Documentation
 
 The existing documentation layout is retained. `make docs` builds
 `documentation/` into `docs/`; `make docs-serve` starts a local preview.
 Mkdocstrings is ready for future implemented APIs. Keep its compatible
 `pymdown-extensions<12` dependency constraint.
-
-`make notebooks-check` validates notebooks in `examples/`: JSON/schema, saved
-execution counts, stored errors, and version output without executing cells. The basic notebook
-contains only an import and version print. Update its saved version after a
-version change. Installation cells must remain unexecuted.
 
 ## Distribution checks
 
@@ -143,34 +139,33 @@ wheel from the extracted sdist with dependency downloads disabled. It reuses
 approved build tools and does not replace the development `.venv`.
 
 `make clean` removes generated builds, distributions, docs, and caches while
-preserving source files, notebooks, `.venv`, and the upstream submodule. Reinstall
+preserving source files, `.venv`, and the upstream submodule. Reinstall
 the editable package after cleaning because its native build is removed.
 
 ## CI and releases
 
-The existing workflow sequence remains **CI → CD → Release**. Docs, notebooks,
-and stale maintenance retain their dedicated workflows.
+The workflow sequence is **CI → CD → Release**. Docs and stale maintenance
+have dedicated workflows.
 
 CI keeps `test` in the main quality matrix. Wheel jobs also run the **entire test
 suite** through `make test` for CPython 3.12, 3.13, and 3.14 on Linux x86_64,
 macOS Intel, macOS Apple Silicon, Windows x86_64, and native Windows ARM64.
 The Apple Silicon runner uses `macos-latest`; Intel uses `macos-26-intel`.
 Cibuildwheel creates and tests each interpreter's wheel in its own environment.
-Linux containers install jq, Make, and Git for the infrastructure tests. Windows
-jobs ensure Make and jq are available and use Git Bash for shell helpers.
+Linux containers install Make and Git for the infrastructure tests. Windows
+jobs ensure Make is available and use Git Bash for shell helpers.
 A separate source-distribution job verifies the sdist and clean installation.
 
 Markdown, README, contribution, license, and notice-only changes do not trigger
 CI. Code, build inputs, tests, dependency pins, and release automation do.
-Documentation and notebook changes use their own workflows. Mixed code/docs
+Documentation changes use their own workflow. Mixed code/docs
 changes still run CI. Ordinary PRs cannot publish packages or deploy Pages.
 
 For a publishing change:
 
 1. Update the version in `pyproject.toml` and rebuild the editable extension.
    CMake passes that version to `_core`; Python re-exports it.
-2. Add exactly one nonempty version section in
-   `documentation/release-notes.md` and update the notebook's saved output.
+2. Add exactly one nonempty version section in `documentation/release-notes.md`.
 3. Run the quality, archive, and installation checks.
 4. After a reviewed merge to `master`, successful push CI triggers CD for that
    exact commit. CD downloads that CI run's 15 tested wheels and sdist, checks

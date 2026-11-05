@@ -43,8 +43,6 @@ print(agent_harmony.__version__)  # 0.0.0
 ## Examples
 
 - [Headless Game of Life](examples/game_of_life.py)
-- [Basic Python example](examples/basic_usage.py)
-- [Basic usage notebook](examples/basic_usage.ipynb)
 
 ## Contributing
 

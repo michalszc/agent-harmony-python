@@ -31,7 +31,6 @@ def clean(root: Path) -> None:
         "format_output.txt",
         "mypy_output.txt",
         "version_output.txt",
-        "notebooks_output.txt",
         "publish_output.txt",
     ):
         remove(root / name)
