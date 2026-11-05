@@ -1,5 +1,5 @@
-"""Python bindings for Agent-Harmony; version 0.0.0 provides build infrastructure."""
+"""Python bindings for Agent-Harmony."""
 
-from ._core import __version__
+from ._core import Field, __version__
 
-__all__ = ["__version__"]
+__all__ = ["Field", "__version__"]

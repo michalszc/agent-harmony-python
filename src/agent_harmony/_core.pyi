@@ -1,3 +1,35 @@
-"""Metadata provided by the native extension."""
+"""Native Agent-Harmony bindings."""
 
 __version__: str
+
+type Point = tuple[int, int]
+
+class Field[AgentT]:
+    def __init__(self, width: int, height: int, *, toroidal: bool = False) -> None: ...
+    @property
+    def width(self) -> int: ...
+    @property
+    def height(self) -> int: ...
+    @property
+    def toroidal(self) -> bool: ...
+    def place(self, agent: AgentT, point: Point) -> None: ...
+    def move(self, agent: AgentT, point: Point) -> None: ...
+    def remove(self, agent: AgentT) -> None: ...
+    def get(self, point: Point) -> AgentT | None: ...
+    def position(self, agent: AgentT) -> Point | None: ...
+    def neighborhood(
+        self,
+        point: Point,
+        *,
+        radius: int = 1,
+        moore: bool = True,
+        include_center: bool = False,
+    ) -> list[Point]: ...
+    def neighbors(
+        self,
+        point: Point,
+        *,
+        radius: int = 1,
+        moore: bool = True,
+        include_center: bool = False,
+    ) -> list[AgentT]: ...
