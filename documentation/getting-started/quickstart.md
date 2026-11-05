@@ -5,21 +5,23 @@ agent defines the rule, while the native grid and scheduler perform the spatial
 and event operations.
 
 ```python
-from agent_harmony import Field, Schedule
+from agent_harmony import Field, Schedule, ScheduleModel, ScheduleTarget
 
 
-class Walker:
-    def step(self, model):
-        x, y = model.field.position(self)
-        model.field.move(self, (x + 1, y))
+class Model(ScheduleModel):
+    def __init__(self) -> None:
+        self.field: Field[Walker] = Field(4, 1)
 
-
-class Model:
-    def __init__(self):
-        self.field = Field(4, 1)
-
-    def should_end(self, epoch):
+    def should_end(self, epoch: int) -> bool:
         return epoch >= 2
+
+
+class Walker(ScheduleTarget[Model]):
+    def step(self, model: Model) -> None:
+        position = model.field.position(self)
+        assert position is not None
+        x, y = position
+        model.field.move(self, (x + 1, y))
 
 
 model = Model()

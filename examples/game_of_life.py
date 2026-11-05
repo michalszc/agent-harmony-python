@@ -4,59 +4,53 @@ import argparse
 from collections.abc import Sequence
 from pathlib import Path
 
-import numpy as np
-from numpy.typing import NDArray
-
-from agent_harmony import Field, Schedule
+from agent_harmony import Field, Schedule, ScheduleModel, ScheduleTarget
 
 
-class Cell:
-    __slots__ = ()
-
-
-class Life:
+class Life(ScheduleModel):
     def __init__(self, rows: Sequence[str], epochs: int) -> None:
         size = len(rows)
         self.field: Field[Cell] = Field(size, size, toroidal=True)
         self.epochs = epochs
-        coords = np.array(
-            [
-                (x, y)
-                for y, row in enumerate(rows)
-                for x, cell in enumerate(row)
-                if cell == "1"
-            ],
-            dtype=np.uint64,
-        ).reshape(-1, 2)
-        self.field.apply_batch(place=[Cell() for _ in coords], place_at=coords)
+        self.cells = [
+            [Cell((x, y), value == "1") for x, value in enumerate(row)]
+            for y, row in enumerate(rows)
+        ]
+        for row in self.cells:
+            for cell in row:
+                self.field.place(cell, cell.position)
 
     def should_end(self, epoch: int) -> bool:
         return epoch >= self.epochs
 
     def rows(self) -> tuple[str, ...]:
         return tuple(
-            "".join("1" if cell else "0" for cell in row)
-            for row in np.asarray(self.field.cell_ids())
+            "".join("1" if cell.alive else "0" for cell in row) for row in self.cells
         )
 
 
-class LifeTick:
-    def step(self, model: Life) -> None:
-        field = model.field
-        handles: NDArray[np.uint64] = np.asarray(field.cell_ids())
-        counts = np.asarray(field.neighbor_counts())
-        alive = handles != 0
-        next_alive = (counts == 3) | (alive & (counts == 2))
+class Cell(ScheduleTarget[Life]):
+    __slots__ = ("alive", "next_alive", "position")
 
-        y, x = np.nonzero(next_alive & ~alive)
-        births = np.column_stack((x, y)).astype(np.uint64)
-        deaths = handles[alive & ~next_alive]
-        field.apply_batch(place=[Cell() for _ in x], place_at=births, remove=deaths)
+    def __init__(self, position: tuple[int, int], alive: bool) -> None:
+        self.position = position
+        self.alive = alive
+        self.next_alive = alive
+
+    def step(self, model: Life) -> None:
+        neighbors = model.field.neighbors(self.position)
+        live_neighbors = sum(neighbor.alive for neighbor in neighbors)
+        self.next_alive = live_neighbors == 3 or (self.alive and live_neighbors == 2)
+
+    def advance(self, model: Life) -> None:
+        self.alive = self.next_alive
 
 
 def schedule_life(model: Life) -> Schedule[Life]:
     schedule = Schedule(model)
-    schedule.schedule_repeating(LifeTick(), 1)
+    for row in model.cells:
+        for cell in row:
+            schedule.schedule_repeating(cell, 1, order=1)
     return schedule
 
 

@@ -1,6 +1,7 @@
 # API reference
 
-Import `Field`, `Schedule`, and `__version__` from `agent_harmony`.
+Import `Field`, `Schedule`, `ScheduleModel`, `ScheduleTarget`, and `__version__`
+from `agent_harmony`.
 
 ## Field
 
@@ -39,8 +40,14 @@ invalid batches leave the field unchanged.
 ## Schedule
 
 `Schedule(model)` keeps time and orders events by epoch, then by ascending
-`order`, then by insertion. The model supplies `should_end(epoch)` and may
-provide `before_step()` and `after_step()`.
+`order`, then by insertion. The public protocols describe the required
+methods. Classes can inherit from the protocols or satisfy them by defining
+the same methods.
+
+| Protocol | Required | Optional |
+| --- | --- | --- |
+| `ScheduleModel` | `should_end(epoch) -> bool` | `before_step()`, `after_step()` |
+| `ScheduleTarget[ModelT]` | `step(model) -> None` | `advance(model)`, `is_active() -> bool` |
 
 - `schedule_once(target, time, *, order=0)` queues one event.
 - `schedule_repeating(target, time, *, order=0, interval=1)` repeats at a positive
@@ -48,12 +55,12 @@ provide `before_step()` and `after_step()`.
 - `step()` selects one batch and updates the read-only `epoch`.
 - `execute()` steps until the model's stop predicate returns true.
 
-Targets implement `step(model)` and can implement `advance(model)`. Each batch
-runs the before hook, all target steps, the available advances, repeat
+Each batch runs the before hook, all target steps, the available advances, repeat
 decisions, and the after hook. New events run in a later batch even if they
 use the current epoch. An empty queue advances the epoch by one per step.
 A callback exception closes the schedule and propagates with completed model
 changes intact. Recursive execution of the same schedule raises `RuntimeError`.
 
-Schedule a target per agent for independently timed actions. A target can also
-update a group or a whole grid in one event, as in [Game of Life](../examples.md#game-of-life).
+Schedule a target per agent for independently timed actions, as in
+[Game of Life](../examples.md#game-of-life). A target can also update a group
+or a whole grid in one event.
