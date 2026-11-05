@@ -12,9 +12,8 @@
 Python bindings for [Agent-Harmony](https://github.com/Tosiekdev/Agent-Harmony),
 an agent-based modeling library.
 
-**Version 0.0.0 is the initial package foundation.** You can import the package
-and inspect its version. Simulation classes and Agent-Harmony feature bindings
-are not implemented yet.
+The source checkout exposes a native `Field` and `Schedule` for Python-authored
+simulations. The published 0.0.0 release provides the package foundation.
 
 ## Installation
 
@@ -43,6 +42,7 @@ print(agent_harmony.__version__)  # 0.0.0
 
 ## Examples
 
+- [Headless Game of Life](examples/game_of_life.py)
 - [Basic Python example](examples/basic_usage.py)
 - [Basic usage notebook](examples/basic_usage.ipynb)
 

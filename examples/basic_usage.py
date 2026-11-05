@@ -1,4 +1,4 @@
-"""Verify the installed package and native build; no simulation API exists yet."""
+"""Print the installed package version."""
 
 import agent_harmony
 

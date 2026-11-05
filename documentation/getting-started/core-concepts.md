@@ -1,9 +1,12 @@
 # Core concepts
 
-The upstream C++ library supplies modeling, scheduling, and spatial types.
-Version 0.0.0 does not expose these types to Python. Binding ownership, lifetimes,
-and public API conventions will be documented when those features are added.
+A field stores one agent per cell and keeps a reference to each placed Python
+object. The agent can carry any model state. Use the field to query its
+position and change its spatial membership.
 
-Current architecture separates the Python package in `src/agent_harmony`,
-nanobind sources in `cpp/bindings`, and upstream code in a pinned Git submodule.
-The initial extension includes a real upstream header without exposing its types.
+A schedule runs Python agent or batch targets through the native event queue.
+Individual events suit agents with different activity times. Batch targets
+can read native snapshots, apply rules in Python, and submit simultaneous
+updates through the field.
+
+See the [API reference](../reference/index.md) for method and lifetime details.
