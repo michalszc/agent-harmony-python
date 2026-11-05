@@ -1,8 +1,8 @@
 # Contributing to Agent-Harmony Python
 
-Version 0.0.0 establishes packaging and development infrastructure. No simulation
-API is implemented. Before adding bindings or helper behavior, inspect the
-upstream headers and existing repository tooling for an implementation to reuse.
+Agent-Harmony Python exposes the native `Field` and `Schedule` to Python
+simulations. Before adding bindings, inspect the upstream headers and existing
+repository code for behavior to reuse.
 
 ## Source installation and binary compatibility
 
@@ -90,8 +90,8 @@ with controlled fakes; they never upload anything.
 
 | Directory | Purpose |
 | --- | --- |
-| `src/agent_harmony/` | Python interface, `_core.pyi`, and typed marker |
-| `cpp/bindings/` | nanobind extension sources and future bindings |
+| `src/agent_harmony/` | Python API and type stubs organized by feature |
+| `cpp/bindings/` | nanobind extension sources organized by feature |
 | `external/agent-harmony/` | Upstream Git submodule pinned to an exact commit |
 | `tests/contracts/` | Installed-package and repository infrastructure tests |
 | `documentation/` | MkDocs sources, API templates, and release notes |
@@ -101,11 +101,10 @@ with controlled fakes; they never upload anything.
 | `scripts/` | Build verification, validation, and release helpers |
 | `.github/workflows/` | CI, CD, docs, releases, and maintenance |
 
-The initial module includes an upstream header to verify integration and exposes
-only version metadata. Root CMake provides a header interface instead of invoking
-upstream's experimental SFML visualization target. Do not initialize nested SFML
-for this milestone. Future feature bindings must first inspect upstream types,
-ownership rules, and supported methods.
+The extension compiles against Agent-Harmony's core headers. The nested SFML
+submodule is only needed for upstream's experimental visualization target.
+Review upstream types, ownership rules, and supported methods before adding
+bindings.
 
 To update upstream deliberately, check out the reviewed commit inside the
 submodule, update `external/README.md`, preserve its notices, rebuild, and run

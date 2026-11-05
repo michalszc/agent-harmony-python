@@ -12,12 +12,9 @@
 Python bindings for [Agent-Harmony](https://github.com/Tosiekdev/Agent-Harmony),
 an agent-based modeling library.
 
-The source checkout exposes a native `Field` and `Schedule` for Python-authored
-simulations. The published 0.0.0 release provides the package foundation.
+Version 0.1.0 adds a native `Field` and `Schedule` for Python-authored simulations.
 
 ## Installation
-
-Once a release is available on PyPI:
 
 ```bash
 pip install agent-harmony
@@ -30,7 +27,7 @@ Python 3.12 or newer is required.
 ```python
 import agent_harmony
 
-print(agent_harmony.__version__)  # 0.0.0
+print(agent_harmony.__version__)  # 0.1.0
 ```
 
 ## Documentation
