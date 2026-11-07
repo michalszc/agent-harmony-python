@@ -1,5 +1,6 @@
 import gc
 import weakref
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import pytest
@@ -127,6 +128,63 @@ def test_invalid_times_and_callback_failure() -> None:
     assert schedule.epoch == 1 and model.trace[-1] == "changed"
     with pytest.raises(RuntimeError, match="closed"):
         schedule.step()
+
+
+def test_schedule_captures_callbacks_when_registered() -> None:
+    model = Model(2)
+    schedule = agent_harmony.Schedule(model)
+    lookups: list[str] = []
+
+    class Agent:
+        name = "original"
+
+        @property
+        def step(self) -> Callable[[Model], None]:
+            lookups.append("step")
+            name = self.name
+
+            def record(state: Model) -> None:
+                state.trace.append(name)
+
+            return record
+
+    class DynamicAgent:
+        def __getattr__(self, key: str) -> Callable[[Model], None]:
+            lookups.append(key)
+            if key == "step":
+                return self.record
+            raise AttributeError(key)
+
+        def record(self, state: Model) -> None:
+            state.trace.append("dynamic")
+
+    agent = Agent()
+    schedule.schedule_repeating(agent, 1)
+    schedule.schedule_repeating(DynamicAgent(), 1)
+    agent.name = "changed"
+    schedule.execute()
+
+    assert lookups == ["step", "step", "advance", "is_active"]
+    assert model.trace == ["before", "original", "dynamic", "after"] * 2
+
+
+def test_schedule_propagates_errors_resolving_optional_callbacks() -> None:
+    class Agent:
+        def step(self, state: Model) -> None:
+            state.trace.append("unexpected step")
+
+        @property
+        def is_active(self) -> Callable[[], bool]:
+            raise LookupError("optional hook lookup failed")
+
+    model = Model(1)
+    schedule = agent_harmony.Schedule(model)
+    with pytest.raises(LookupError, match="optional hook lookup failed"):
+        schedule.schedule_repeating(Agent(), 1)
+
+    schedule.schedule_repeating(Target("registered"), 1)
+    schedule.execute()
+    assert model.trace == ["before", "registered", "advance registered", "after"]
 
 
 def test_one_batch_target_can_update_a_field_each_epoch() -> None:

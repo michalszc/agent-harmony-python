@@ -6,8 +6,7 @@ namespace agent_harmony::bindings {
 
 namespace {
 
-nb::object callback(nb::handle owner, const char* name, bool required = false) {
-    auto method = nb::steal<nb::object>(PyObject_GetAttrString(owner.ptr(), name));
+nb::object checked_callback(nb::object method, bool required) {
     if (!method.is_valid()) {
         if (required || !PyErr_ExceptionMatches(PyExc_AttributeError))
             throw nb::python_error();
@@ -17,6 +16,34 @@ nb::object callback(nb::handle owner, const char* name, bool required = false) {
     if (!PyCallable_Check(method.ptr()))
         throw nb::type_error("Schedule hooks and target methods must be callable");
     return method;
+}
+
+nb::object callback(nb::handle owner, const char* name, bool required = false) {
+    return checked_callback(
+        nb::steal<nb::object>(PyObject_GetAttrString(owner.ptr(), name)), required);
+}
+
+nb::object callback_name(const char* name) {
+    auto key = nb::steal<nb::object>(PyUnicode_InternFromString(name));
+    if (!key.is_valid()) throw nb::python_error();
+    return key;
+}
+
+nb::object callback(nb::handle owner, const char* name, nb::handle key, bool required = false) {
+    auto* type = Py_TYPE(owner.ptr());
+    // Preserve the original lookup for custom and legacy attribute handlers.
+    if (type->tp_getattro != PyObject_GenericGetAttr || type->tp_getattr)
+        return callback(owner, name, required);
+#if PY_VERSION_HEX >= 0x030D0000
+    if (!required) {
+        PyObject* method = nullptr;
+        const int found = PyObject_GetOptionalAttr(owner.ptr(), key.ptr(), &method);
+        if (found == 0) return {};
+        if (found < 0) throw nb::python_error();
+        return checked_callback(nb::steal<nb::object>(method), true);
+    }
+#endif
+    return checked_callback(nb::steal<nb::object>(PyObject_GetAttr(owner.ptr(), key.ptr())), required);
 }
 
 bool truth(nb::handle value) {
@@ -38,10 +65,14 @@ void Model::afterStep() { if (after.is_valid()) after(); }
 
 bool Model::shouldEnd(std::size_t epoch) { return truth(stop(epoch)); }
 
-Event::Event(nb::object target, Model& model, bool repeating)
-    : target(std::move(target)), step_callback(callback(this->target, "step", true)),
-      advance_callback(callback(this->target, "advance")),
-      active_callback(repeating ? callback(this->target, "is_active") : nb::object{}),
+TargetCallbackNames::TargetCallbackNames()
+    : step(callback_name("step")), advance(callback_name("advance")),
+      is_active(callback_name("is_active")) {}
+
+Event::Event(nb::object target, Model& model, bool repeating, const TargetCallbackNames& names)
+    : target(std::move(target)), step_callback(callback(this->target, "step", names.step, true)),
+      advance_callback(callback(this->target, "advance", names.advance)),
+      active_callback(repeating ? callback(this->target, "is_active", names.is_active) : nb::object{}),
       model(model), repeating(repeating) {}
 
 void Event::step(Model& state) {
@@ -107,7 +138,7 @@ void Schedule::require_open() const {
 
 void Schedule::enqueue(nb::object target, std::size_t time, std::size_t order, std::size_t interval) {
     require_open();
-    auto event = std::make_unique<Event>(std::move(target), model, interval != 0);
+    auto event = std::make_unique<Event>(std::move(target), model, interval != 0, callback_names);
     require_open();
     auto* key = event.get();
     events.emplace(key, std::move(event));

@@ -29,8 +29,16 @@ struct Model {
     Event* retired = nullptr;
 };
 
+struct TargetCallbackNames {
+    TargetCallbackNames();
+
+    nb::object step;
+    nb::object advance;
+    nb::object is_active;
+};
+
 struct Event {
-    Event(nb::object target, Model& model, bool repeating);
+    Event(nb::object target, Model& model, bool repeating, const TargetCallbackNames& names);
 
     void step(Model& state);
     void advance(Model& state);
@@ -73,6 +81,7 @@ private:
     void close();
 
     Model model;
+    TargetCallbackNames callback_names;
     // The native queue borrows event pointers. Keep their Python callbacks alive
     // through all phases of the selected batch.
     std::unordered_map<Event*, std::unique_ptr<Event>> events;
