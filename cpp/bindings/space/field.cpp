@@ -66,8 +66,10 @@ std::vector<Point> Field::neighborhood(Point point, std::size_t radius, bool moo
 
 nb::list Field::neighbors(Point point, std::size_t radius, bool moore, bool include_center) {
     nb::list result;
-    for (const auto& agent : grid.getNeighbors(native_point(point), radius, moore, include_center))
-        result.append(std::get<NativeAgent*>(agent)->object);
+    agh::forEachNeighborhoodPoint(grid, native_point(point), radius, moore, include_center,
+        [&](agh::Point neighbor) {
+            if (auto* agent = at(neighbor)) result.append(agent->object);
+        });
     return result;
 }
 

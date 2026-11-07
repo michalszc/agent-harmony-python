@@ -28,6 +28,40 @@ def test_field_preserves_identity_and_wrapping() -> None:
     assert field.get((1, 1)) is None
 
 
+@pytest.mark.parametrize(
+    ("toroidal", "center", "radius", "moore", "include_center", "expected"),
+    [
+        (False, (3, 0), 1, True, False, ((3, 1),)),
+        (False, (4, 0), 1, True, False, ((3, 0), (3, 1))),
+        (True, (7, 3), 1, True, False, ((0, 0), (3, 1), (2, 2), (3, 2))),
+        (True, (7, 3), 1, False, True, ((0, 0), (3, 0), (3, 1), (3, 2))),
+        (True, (7, 3), 99, True, False, ((0, 0), (1, 1), (3, 1), (2, 2), (3, 2))),
+        (True, (7, 3), 0, True, False, ()),
+    ],
+)
+def test_neighbors_return_original_occupants_in_row_major_order(
+    toroidal: bool,
+    center: tuple[int, int],
+    radius: int,
+    moore: bool,
+    include_center: bool,
+    expected: tuple[tuple[int, int], ...],
+) -> None:
+    field: agent_harmony.Field[Agent] = agent_harmony.Field(4, 3, toroidal=toroidal)
+    occupied = ((3, 2), (3, 1), (1, 1), (2, 2), (3, 0), (0, 0))
+    agents = {point: Agent(1) for point in occupied}
+    for point, agent in agents.items():
+        field.place(agent, point)
+
+    neighbors = field.neighbors(
+        center, radius=radius, moore=moore, include_center=include_center
+    )
+
+    assert len(neighbors) == len(expected)
+    for agent, point in zip(neighbors, expected, strict=True):
+        assert agent is agents[point]
+
+
 def test_invalid_mutations_preserve_membership() -> None:
     field: agent_harmony.Field[Agent] = agent_harmony.Field(4, 3)
     first, second = Agent(1), Agent(2)
