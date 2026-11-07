@@ -1,26 +1,27 @@
 # Game of Life
 
-Each cell is an agent in a toroidal `Field`. The `Schedule` calls every agent's
-`step()` to compute its next state from its neighbors, then calls every
-`advance()` to publish the new state.
+Each cell is an agent in a toroidal `Field`. Before each epoch, the model builds
+a mask of live cells and asks the field to count live neighbors across the board.
+The `Schedule` calls every agent's `step()` to compute its next state from those
+counts, then calls every `advance()` to publish the new state.
 
-## Install from PyPI
+## Install from this checkout
 
-Use Python 3.12 or newer. Open a terminal in an empty directory and install
-Agent-Harmony 0.1.0 or later from PyPI.
+This example uses the `mask` option of `Field.neighbor_counts()`. With Python
+3.12 or newer, run these commands from the repository root.
 
 ```bash
-pip install "agent-harmony>=0.1.0"
+python -m venv .venv
+git submodule update --init external/agent-harmony
+.venv/bin/python -m pip install .
 ```
 
 ## Run
 
-Open [main.py](main.py) and [10.txt](initial_states/10.txt) on GitHub. Save the
-raw contents of both files to your current directory using those filenames.
-Run one epoch on the 10 × 10 board.
+Run one epoch on the bundled 10 × 10 board from the repository root.
 
 ```bash
-.venv/bin/python main.py 1 10.txt 10
+.venv/bin/python examples/game_of_life/main.py 1 examples/game_of_life/initial_states/10.txt 10
 ```
 
 The arguments are the number of epochs, the initial state file, and the

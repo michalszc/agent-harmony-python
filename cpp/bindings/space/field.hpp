@@ -41,7 +41,8 @@ public:
     nb::list neighbors(Point point, std::size_t radius, bool moore, bool include_center);
 
     nb::object cell_ids() const;
-    nb::object neighbor_counts(std::size_t radius, bool moore, bool include_center) const;
+    nb::object neighbor_counts(std::size_t radius, bool moore, bool include_center,
+                               nb::handle mask) const;
     std::optional<std::uint64_t> id_of(nb::handle agent) const;
     nb::object agent_by_id(std::uint64_t id) const;
     void apply_batch(nb::handle place, nb::handle place_at, nb::handle move, nb::handle remove);

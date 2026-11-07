@@ -8,6 +8,8 @@ from agent_harmony import Field, Schedule, ScheduleModel, ScheduleTarget
 
 
 class Life(ScheduleModel):
+    neighbor_counts: memoryview
+
     def __init__(self, rows: Sequence[str], epochs: int) -> None:
         size = len(rows)
         self.field: Field[Cell] = Field(size, size, toroidal=True)
@@ -22,6 +24,11 @@ class Life(ScheduleModel):
 
     def should_end(self, epoch: int) -> bool:
         return epoch >= self.epochs
+
+    def before_step(self) -> None:
+        alive = bytes(cell.alive for row in self.cells for cell in row)
+        mask = memoryview(alive).cast("B", (self.field.height, self.field.width))
+        self.neighbor_counts = self.field.neighbor_counts(mask=mask)
 
     def rows(self) -> tuple[str, ...]:
         return tuple(
@@ -38,8 +45,8 @@ class Cell(ScheduleTarget[Life]):
         self.next_alive = alive
 
     def step(self, model: Life) -> None:
-        neighbors = model.field.neighbors(self.position)
-        live_neighbors = sum(neighbor.alive for neighbor in neighbors)
+        x, y = self.position
+        live_neighbors = model.neighbor_counts[y, x]
         self.next_alive = live_neighbors == 3 or (self.alive and live_neighbors == 2)
 
     def advance(self, model: Life) -> None:

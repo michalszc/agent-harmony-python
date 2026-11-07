@@ -150,7 +150,12 @@ class Field[AgentT]:
         """
         ...
     def neighbor_counts(
-        self, *, radius: int = 1, moore: bool = True, include_center: bool = False
+        self,
+        *,
+        radius: int = 1,
+        moore: bool = True,
+        include_center: bool = False,
+        mask: Buffer | None = None,
     ) -> memoryview:
         """Count occupied neighbors around every cell, including empty centers.
 
@@ -158,6 +163,9 @@ class Field[AgentT]:
             radius: Maximum distance from each center in cells.
             moore: Use Chebyshev distance when true, or Manhattan distance otherwise.
             include_center: Count an occupied center cell.
+            mask: C-contiguous unsigned-byte buffer of shape `(height, width)`.
+                Nonzero bytes select occupied positions to count. If omitted,
+                count every occupied neighbor.
 
         Returns:
             A read-only, native-endian `uint64` snapshot of shape `(height, width)`.

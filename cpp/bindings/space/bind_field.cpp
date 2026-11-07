@@ -37,7 +37,8 @@ void bind_field(nb::module_& module) {
              "radius"_a = 1, "moore"_a = true, "include_center"_a = false)
         .def("cell_ids", &Field::cell_ids)
         .def("neighbor_counts", &Field::neighbor_counts, nb::kw_only(),
-             "radius"_a = 1, "moore"_a = true, "include_center"_a = false)
+             "radius"_a = 1, "moore"_a = true, "include_center"_a = false,
+             "mask"_a.none() = nb::none())
         .def("id_of", &Field::id_of, "agent"_a)
         .def("agent_by_id", &Field::agent_by_id, "handle"_a)
         .def("apply_batch", &Field::apply_batch, nb::kw_only(), "place"_a = nb::tuple(),

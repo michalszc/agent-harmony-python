@@ -129,6 +129,46 @@ def test_bulk_snapshots_agree_with_scalar_queries() -> None:
     assert ids[0, 0] == handle
 
 
+def test_neighbor_counts_mask_selects_only_occupied_positions() -> None:
+    field: agent_harmony.Field[Agent] = agent_harmony.Field(4, 2, toroidal=True)
+    selected = Agent(1)
+    field.place(selected, (3, 0))
+    field.place(Agent(2), (0, 0))
+    mask = memoryview(bytes((0, 1, 0, 2, 0, 0, 0, 0))).cast("B", (2, 4))
+
+    unmasked = field.neighbor_counts(radius=99)
+    assert field.neighbor_counts(radius=99, mask=None).tolist() == unmasked.tolist()
+    assert unmasked[0, 1] == 2
+
+    counts = field.neighbor_counts(mask=mask, moore=False)
+    assert counts.readonly and counts.shape == (2, 4)
+    assert counts[0, 0] == 1
+    assert counts[0, 3] == 0
+    with_center = field.neighbor_counts(radius=99, mask=mask, include_center=True)
+    assert all(with_center[y, x] == 1 for y in range(2) for x in range(4))
+
+    field.move(selected, (2, 1))
+    assert field.neighbor_counts(radius=99, mask=mask)[0, 0] == 0
+    assert counts[0, 0] == 1
+
+
+@pytest.mark.parametrize(
+    ("mask", "error", "message"),
+    [
+        (memoryview(bytes(8)), ValueError, "shape"),
+        (memoryview(bytes(8)).cast("B", (4, 2)), ValueError, "shape"),
+        (memoryview(bytes(8)).cast("b", (2, 4)), TypeError, "unsigned-byte"),
+        (memoryview(bytes(16)).cast("B", (4, 4))[::2], BufferError, None),
+    ],
+)
+def test_neighbor_counts_rejects_invalid_masks(
+    mask: memoryview, error: type[Exception], message: str | None
+) -> None:
+    field: agent_harmony.Field[Agent] = agent_harmony.Field(4, 2)
+    with pytest.raises(error, match=message):
+        field.neighbor_counts(mask=mask)
+
+
 def test_bulk_updates_validate_before_mutation() -> None:
     field: agent_harmony.Field[Agent] = agent_harmony.Field(3, 1, toroidal=True)
     first, second, third = Agent(1), Agent(2), Agent(3)

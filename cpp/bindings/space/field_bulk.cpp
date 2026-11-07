@@ -44,6 +44,35 @@ private:
     Py_buffer view{};
 };
 
+class MaskBuffer {
+public:
+    MaskBuffer(nb::handle object, std::size_t width, std::size_t height) {
+        if (object.is_none()) return;
+        if (PyObject_GetBuffer(object.ptr(), &view, PyBUF_FORMAT | PyBUF_C_CONTIGUOUS) < 0)
+            throw nb::python_error();
+        const char* format = view.format;
+        if (format && *format && std::strchr("@=<>!", *format)) ++format;
+        if (!format || view.itemsize != 1 || std::strcmp(format, "B") != 0) {
+            PyBuffer_Release(&view);
+            throw nb::type_error("Neighbor mask must contain unsigned-byte values");
+        }
+        if (view.ndim != 2 || static_cast<std::size_t>(view.shape[0]) != height ||
+            static_cast<std::size_t>(view.shape[1]) != width) {
+            PyBuffer_Release(&view);
+            throw nb::value_error("Neighbor mask shape must be (height, width)");
+        }
+    }
+
+    ~MaskBuffer() { PyBuffer_Release(&view); }
+    MaskBuffer(const MaskBuffer&) = delete;
+    MaskBuffer& operator=(const MaskBuffer&) = delete;
+
+    const unsigned char* data() const { return static_cast<const unsigned char*>(view.buf); }
+
+private:
+    Py_buffer view{};
+};
+
 std::size_t coordinate(std::uint64_t value) {
     if (value > std::numeric_limits<std::size_t>::max())
         throw nb::index_error("Coordinate exceeds native size");
@@ -77,11 +106,18 @@ nb::object Field::cell_ids() const {
     });
 }
 
-nb::object Field::neighbor_counts(std::size_t radius, bool moore, bool include_center) const {
+nb::object Field::neighbor_counts(std::size_t radius, bool moore, bool include_center,
+                                  nb::handle mask) const {
+    const auto field_width = width();
+    const MaskBuffer selection(mask, field_width, height());
+    const auto* selected = selection.data();
     return snapshot([&](agh::Point point) {
         std::uint64_t count = 0;
         agh::forEachNeighborhoodPoint(grid, point, radius, moore, include_center,
-            [&](agh::Point neighbor) { count += at(neighbor) != nullptr; });
+            [&](agh::Point neighbor) {
+                if (!selected || selected[neighbor.y * field_width + neighbor.x])
+                    count += at(neighbor) != nullptr;
+            });
         return count;
     });
 }
