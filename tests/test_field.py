@@ -153,6 +153,76 @@ def test_neighbor_counts_mask_selects_only_occupied_positions() -> None:
 
 
 @pytest.mark.parametrize(
+    ("width", "height"), [(1, 1), (1, 4), (4, 1), (2, 2), (3, 3), (5, 4)]
+)
+@pytest.mark.parametrize("toroidal", [False, True])
+def test_radius_one_neighbor_counts_match_reference(
+    width: int, height: int, toroidal: bool
+) -> None:
+    field: agent_harmony.Field[Agent] = agent_harmony.Field(
+        width, height, toroidal=toroidal
+    )
+    occupied = {(0, 0), (width - 1, 0), (width - 1, height - 1)}
+    agents = {point: Agent(1) for point in occupied}
+    for point, agent in agents.items():
+        field.place(agent, point)
+    mask = memoryview(bytes(2 if i % 3 else 0 for i in range(width * height))).cast(
+        "B", (height, width)
+    )
+
+    def neighbors(
+        x: int, y: int, moore: bool, include_center: bool
+    ) -> set[tuple[int, int]]:
+        points = set()
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                if moore or dx == 0 or dy == 0:
+                    nx, ny = x + dx, y + dy
+                    if toroidal:
+                        points.add((nx % width, ny % height))
+                    elif 0 <= nx < width and 0 <= ny < height:
+                        points.add((nx, ny))
+        if not include_center:
+            points.discard((x, y))
+        return points
+
+    def check_counts() -> None:
+        for moore in (False, True):
+            for include_center in (False, True):
+                for selection in (None, mask):
+                    eligible = {
+                        (x, y)
+                        for x, y in occupied
+                        if selection is None or selection[y, x]
+                    }
+                    counts = field.neighbor_counts(
+                        moore=moore, include_center=include_center, mask=selection
+                    )
+                    assert counts.readonly and counts.format == "Q"
+                    assert counts.shape == (height, width)
+                    assert all(
+                        counts[y, x]
+                        == len(eligible & neighbors(x, y, moore, include_center))
+                        for y in range(height)
+                        for x in range(width)
+                    )
+
+    check_counts()
+    before = field.neighbor_counts(include_center=True)
+    original = before.tobytes()
+    destination = (0, height - 1)
+    if destination not in occupied:
+        field.move(agents[(0, 0)], destination)
+        occupied.remove((0, 0))
+        occupied.add(destination)
+    removed = (width - 1, 0)
+    field.remove(agents[removed])
+    occupied.remove(removed)
+    check_counts()
+    assert before.tobytes() == original
+
+
+@pytest.mark.parametrize(
     ("mask", "error", "message"),
     [
         (memoryview(bytes(8)), ValueError, "shape"),

@@ -1,5 +1,6 @@
 #include "field.hpp"
 
+#include <algorithm>
 #include <cstring>
 #include <limits>
 #include <unordered_set>
@@ -109,8 +110,44 @@ nb::object Field::cell_ids() const {
 nb::object Field::neighbor_counts(std::size_t radius, bool moore, bool include_center,
                                   nb::handle mask) const {
     const auto field_width = width();
-    const MaskBuffer selection(mask, field_width, height());
+    const auto field_height = height();
+    const MaskBuffer selection(mask, field_width, field_height);
     const auto* selected = selection.data();
+    if (radius == 1 && field_width >= 3 && field_height >= 3) {
+        const bool wraps = toroidal();
+        using Row = std::vector<unsigned char>;
+        Row above(field_width + 2), center(field_width + 2), below(field_width + 2);
+        auto load_row = [&](Row& row, std::size_t y) {
+            if (y == field_height) {
+                if (!wraps) {
+                    std::fill(row.begin(), row.end(), 0);
+                    return;
+                }
+                y = 0;
+            }
+            const auto* mask_row = selected ? selected + y * field_width : nullptr;
+            for (std::size_t x = 0; x < field_width; ++x)
+                row[x + 1] = (!mask_row || mask_row[x]) && at({x, y}) != nullptr;
+            row.front() = wraps ? row[field_width] : 0;
+            row.back() = wraps ? row[1] : 0;
+        };
+        load_row(above, wraps ? field_height - 1 : field_height);
+        load_row(center, 0);
+        return snapshot([&](agh::Point point) {
+            if (point.x == 0) {
+                if (point.y != 0) {
+                    above.swap(center);
+                    center.swap(below);
+                }
+                load_row(below, point.y + 1);
+            }
+            const auto x = point.x + 1;
+            std::uint64_t count = above[x] + below[x] + center[x - 1] + center[x + 1];
+            if (moore) count += above[x - 1] + above[x + 1] + below[x - 1] + below[x + 1];
+            if (include_center) count += center[x];
+            return count;
+        });
+    }
     return snapshot([&](agh::Point point) {
         std::uint64_t count = 0;
         agh::forEachNeighborhoodPoint(grid, point, radius, moore, include_center,
