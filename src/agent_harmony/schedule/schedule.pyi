@@ -1,5 +1,7 @@
 """Native event scheduler."""
 
+from collections.abc import Iterable
+
 from .protocols import ScheduleModel, ScheduleTarget
 
 class Schedule[ModelT: ScheduleModel]:
@@ -60,6 +62,27 @@ class Schedule[ModelT: ScheduleModel]:
         Raises:
             ValueError: The start epoch is in the past or the interval is zero.
             RuntimeError: The schedule is closed.
+        """
+        ...
+    def schedule_repeating_many(
+        self,
+        targets: Iterable[ScheduleTarget[ModelT]],
+        time: int,
+        *,
+        order: int = 0,
+        interval: int = 1,
+    ) -> None:
+        """Queue a repeating event for each target in iteration order.
+
+        Callbacks are captured as each target is registered. If iteration or
+        registration raises, previously registered events stay queued. An empty
+        iterable queues no events.
+
+        Args:
+            targets: Agents or batch targets that implement `step(model)`.
+            time: Current or future epoch at which the events first run.
+            order: Priority within the epoch. Lower values run first.
+            interval: Positive number of epochs between repetitions.
         """
         ...
     def step(self) -> None:

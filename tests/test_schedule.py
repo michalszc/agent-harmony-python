@@ -1,6 +1,6 @@
 import gc
 import weakref
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 
 import pytest
@@ -261,3 +261,115 @@ def test_schedule_base_hooks_can_be_overridden() -> None:
     schedule.schedule_repeating(Agent(), 1)
     schedule.execute()
     assert trace == ["before", "step", "advance", "active", "after", "before", "after"]
+
+
+def test_bulk_repeating_preserves_priority_ties_and_duplicates() -> None:
+    model = Model(3)
+    schedule = agent_harmony.Schedule(model)
+    repeated = Target("repeat")
+    schedule.schedule_repeating_many([], 1)
+    schedule.schedule_once(Target("first"), 1, order=0)
+    schedule.schedule_repeating_many(
+        [repeated, Target("second"), repeated], 1, order=1, interval=2
+    )
+    schedule.schedule_once(Target("last"), 1, order=1)
+    schedule.execute()
+
+    assert model.trace == [
+        "before",
+        "first",
+        "repeat",
+        "second",
+        "repeat",
+        "last",
+        "advance first",
+        "advance repeat",
+        "advance second",
+        "advance repeat",
+        "advance last",
+        "after",
+        "before",
+        "repeat",
+        "second",
+        "repeat",
+        "advance repeat",
+        "advance second",
+        "advance repeat",
+        "after",
+    ]
+
+
+def test_bulk_repeating_captures_callbacks_before_resuming_iterator() -> None:
+    model = Model(1)
+    schedule = agent_harmony.Schedule(model)
+    name = "original"
+
+    class Agent:
+        @property
+        def step(self) -> Callable[[Model], None]:
+            captured = name
+
+            def record(state: Model) -> None:
+                state.trace.append(captured)
+
+            return record
+
+    def targets() -> Iterator[Agent]:
+        nonlocal name
+        agent = Agent()
+        yield agent
+        name = "changed"
+        yield agent
+
+    schedule.schedule_repeating_many(targets(), 1)
+    schedule.execute()
+    assert model.trace == ["before", "original", "changed", "after"]
+
+
+@pytest.mark.parametrize("iterator_fails", [False, True])
+def test_bulk_repeating_preserves_successful_registrations_on_error(
+    iterator_fails: bool,
+) -> None:
+    model = Model(1)
+    schedule = agent_harmony.Schedule(model)
+
+    class BrokenTarget(Target):
+        def __getattribute__(self, name: str) -> object:
+            if name == "advance":
+                raise LookupError("callback lookup failed")
+            return super().__getattribute__(name)
+
+    def targets() -> Iterator[Target]:
+        yield Target("registered")
+        if iterator_fails:
+            raise LookupError("iteration failed")
+        yield BrokenTarget("broken")
+        yield Target("unconsumed")
+
+    message = "iteration failed" if iterator_fails else "callback lookup failed"
+    with pytest.raises(LookupError, match=message):
+        schedule.schedule_repeating_many(targets(), 1)
+    schedule.execute()
+    assert model.trace == ["before", "registered", "advance registered", "after"]
+
+
+def test_bulk_repeating_added_in_callback_waits_for_next_batch() -> None:
+    model = Model(1)
+    schedule = agent_harmony.Schedule(model)
+
+    class Insert:
+        def step(self, model: Model) -> None:
+            schedule.schedule_repeating_many([Target("later")], schedule.epoch)
+
+    schedule.schedule_once(Insert(), 0)
+    schedule.step()
+    assert model.trace == ["before", "after"]
+    schedule.step()
+    assert model.trace == [
+        "before",
+        "after",
+        "before",
+        "later",
+        "advance later",
+        "after",
+    ]

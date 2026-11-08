@@ -23,6 +23,8 @@ void bind_schedule(nb::module_& module) {
              nb::kw_only(), "order"_a = 0)
         .def("schedule_repeating", &Schedule::schedule_repeating, "target"_a, "time"_a,
              nb::kw_only(), "order"_a = 0, "interval"_a = 1)
+        .def("schedule_repeating_many", &Schedule::schedule_repeating_many, "targets"_a, "time"_a,
+             nb::kw_only(), "order"_a = 0, "interval"_a = 1)
         .def("step", &Schedule::step)
         .def("execute", &Schedule::execute);
 }

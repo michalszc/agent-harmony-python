@@ -55,9 +55,8 @@ class Cell(ScheduleTarget[Life]):
 
 def schedule_life(model: Life) -> Schedule[Life]:
     schedule = Schedule(model)
-    for row in model.cells:
-        for cell in row:
-            schedule.schedule_repeating(cell, 1, order=1)
+    cells = [cell for row in model.cells for cell in row]
+    schedule.schedule_repeating_many(cells, 1, order=1)
     return schedule
 
 

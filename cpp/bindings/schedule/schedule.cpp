@@ -110,6 +110,25 @@ void Schedule::schedule_repeating(nb::object target, std::size_t time, std::size
     enqueue(std::move(target), time, order, interval);
 }
 
+void Schedule::schedule_repeating_many(nb::handle targets, std::size_t time, std::size_t order,
+                                       std::size_t interval) {
+    if (!interval) throw nb::value_error("Repeating events require a positive interval");
+    require_open();
+    std::size_t size = 0;
+    if (PyList_CheckExact(targets.ptr())) size = PyList_GET_SIZE(targets.ptr());
+    else if (PyTuple_CheckExact(targets.ptr())) size = PyTuple_GET_SIZE(targets.ptr());
+    if (size && size <= events.max_size() - events.size() &&
+        events.size() + size > events.bucket_count()) {
+        events.reserve(events.size() + size);
+    }
+
+    auto iterator = nb::iter(targets);
+    while (auto* target = PyIter_Next(iterator.ptr())) {
+        enqueue(nb::steal<nb::object>(target), time, order, interval);
+    }
+    if (PyErr_Occurred()) throw nb::python_error();
+}
+
 int Schedule::traverse(PyObject* self, visitproc visit, void* arg) {
     Py_VISIT(Py_TYPE(self));
     if (!nb::inst_ready(self)) return 0;

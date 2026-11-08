@@ -64,6 +64,8 @@ public:
     void schedule_once(nb::object target, std::size_t time, std::size_t order);
     void schedule_repeating(nb::object target, std::size_t time, std::size_t order,
                             std::size_t interval);
+    void schedule_repeating_many(nb::handle targets, std::size_t time, std::size_t order,
+                                 std::size_t interval);
     void step();
     void execute();
 
