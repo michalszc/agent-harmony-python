@@ -2,7 +2,7 @@
 
 `agent-harmony/` is the Git submodule for
 [Tosiekdev/Agent-Harmony](https://github.com/Tosiekdev/Agent-Harmony), pinned to
-`6aacddb3be7f30490b91715ca7e1267ddfd5c9ca`.
+`25c8661c5acc7e0f3ad137ae7e8c017efd15966a`.
 
 Initialize it with `make submodules`. Do not copy or edit upstream source files
 in the parent repository. A deliberate dependency update changes the gitlink,
