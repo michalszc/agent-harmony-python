@@ -34,3 +34,23 @@ separately, and exclude interpreter startup, serialization, checksum calculation
 and teardown. The runner verifies matching SHA-256 values for the final board
 before reporting medians. Peak RSS includes runtime overhead and allocator
 behavior. Compare values on the same host.
+
+## Scaling measurements
+
+```sh
+.venv/bin/python scripts/experiments/game_of_life/compare.py --sweep > build/game-of-life/sweep.csv
+```
+
+The sweep runs 10 and 100 epochs on all five bundled boards and 1,000
+epochs on the three smallest. Each size and epoch pair produces eight rows
+after all 56 trials agree. Redirect standard error separately for the Python
+version, platform and C++ source revisions. The build prints the compiler
+version. To repeat a single case omit `--sweep` and set `--size` and `--epochs`.
+
+- `total_ms` is the median of each trial's setup, registration and execution
+  sum. It may differ from the sum of the three separate medians.
+- `execute_min_ms` and `execute_max_ms` bound the seven execution times.
+- `ns_per_update` and `million_updates_per_second` use the median execution
+  time and the number of cells times the number of epochs.
+- `relative_to_cpp_original` divides the median execution time by the original
+  native model's median for the same input. A value of 1.2 means 20% longer.
