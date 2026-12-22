@@ -355,3 +355,31 @@ def test_batch_reentrant_conversion_and_finalization() -> None:
     field.apply_batch(remove=memoryview(array("Q", [1])), move=rows((2, 0, 0)))
     gc.collect()
     assert observed == [(None, second)]
+
+
+@pytest.mark.parametrize("toroidal", [False, True])
+@pytest.mark.parametrize("indexed", [False, True])
+def test_field_growth_and_turnover(toroidal: bool, indexed: bool) -> None:
+    size = 101
+    field: agent_harmony.Field[Agent] = agent_harmony.Field(
+        size, size, toroidal=toroidal
+    )
+    agents = [Agent(i) for i in range(size * size)]
+    points = [divmod(i, size) for i in range(len(agents))]
+    field.place(agents[0], points[0])
+    if indexed:
+        assert field.agent_by_id(1) is agents[0]
+    for i in range(1, 6000):
+        field.place(agents[i], points[i])
+    field.apply_batch(place=agents[6000:], place_at=rows(*points[6000:]))
+    for i, agent in enumerate(agents):
+        assert field.get(points[i]) is agent
+        assert field.agent_by_id(i + 1) is agent
+        assert field.position(agent) == points[i]
+    for agent in agents[1:]:
+        field.remove(agent)
+    assert field.agent_by_id(len(agents)) is None
+    assert field.agent_by_id(1) is agents[0]
+    for i in range(1, len(agents)):
+        field.place(agents[i], points[i])
+        assert field.agent_by_id(len(agents) + i) is agents[i]

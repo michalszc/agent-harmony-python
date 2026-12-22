@@ -51,6 +51,17 @@ public:
     static int clear(PyObject* self);
 
 private:
+    using HandleIndex = std::unordered_map<std::uint64_t, NativeAgent*>;
+    void build_handle_index();
+    HandleIndex& ensure_handle_index() {
+        if (!handles) [[unlikely]] build_handle_index();
+        return *handles;
+    }
+
+    // Avoid requesting power-of-two bucket counts for aligned pointer keys
+    // on implementations that use the low hash bits for those counts.
+    static std::size_t identity_capacity(std::size_t count) { return count | std::size_t{1}; }
+
     NativeAgent* at(agh::Point point) const;
     std::uint64_t available_id(std::size_t offset) const;
     NativeAgent& require_agent(nb::handle agent);
@@ -60,14 +71,9 @@ private:
 
     // The map owns records at stable addresses. Both the grid and handles borrow them.
     std::unordered_map<PyObject*, NativeAgent> agents;
-    using HandleIndex = std::unordered_map<std::uint64_t, NativeAgent*>;
-    void build_handle_index();
-    HandleIndex& ensure_handle_index() {
-        if (!handles) [[unlikely]] build_handle_index();
-        return *handles;
-    }
     std::optional<HandleIndex> handles;
     agh::Field<NativeAgent> grid;
+    std::size_t reserve_threshold;
     std::uint64_t next_id = 1;
 };
 

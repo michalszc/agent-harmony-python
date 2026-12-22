@@ -177,7 +177,11 @@ void Field::apply_batch(nb::handle place, nb::handle place_at, nb::handle move, 
     // Only moves and removals require looking up existing handles.
     if (removals.rows() || moves.rows()) ensure_handle_index();
     std::optional<HandleIndex> new_handles;
-    if (handles && objects.size()) new_handles.emplace();
+    if (objects.size()) {
+        const auto count = std::min(objects.size(), width() * height());
+        new_agents.reserve(identity_capacity(count));
+        if (handles) new_handles.emplace().reserve(count);
+    }
 
     auto departing_agent = [&](std::uint64_t id) {
         auto found = handles->find(id);
@@ -218,8 +222,13 @@ void Field::apply_batch(nb::handle place, nb::handle place_at, nb::handle move, 
     // until both indexes and the grid agree, since decref can run Python finalizers.
     std::vector<decltype(agents)::node_type> removed;
     removed.reserve(departing.size());
-    agents.reserve(agents.size() + new_agents.size());
-    if (new_handles) handles->reserve(handles->size() + new_handles->size());
+    // Both maps use the default maximum load factor of one. Avoid shrinking
+    // previously reserved capacity on a small batch or a move-only update.
+    const auto population = agents.size() - departing.size() + new_agents.size();
+    // An empty map can report a single placeholder bucket.
+    if (!new_agents.empty() && population >= agents.bucket_count())
+        agents.reserve(identity_capacity(population));
+    if (new_handles && population >= handles->bucket_count()) handles->reserve(population);
     for (auto* agent : departing) {
         grid.removeAgent(*agent);
         handles->erase(agent->id);

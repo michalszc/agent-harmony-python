@@ -1,5 +1,6 @@
 #include "field.hpp"
 
+#include <algorithm>
 #include <limits>
 
 namespace agent_harmony::bindings {
@@ -13,13 +14,21 @@ agh::Point native_point(Point point) {
 }  // namespace
 
 Field::Field(std::size_t width, std::size_t height, bool toroidal)
-    : grid(width, height, toroidal) {}
+    : grid(width, height, toroidal),
+      // The grid has already validated the area. Wait for 25% occupancy
+      // before reserving for the full grid on the next scalar placement.
+      reserve_threshold(std::max<std::size_t>(1024, 1 + (width * height - 1) / 4)) {}
 
 void Field::place(nb::object agent, Point point) {
     if (agent.is_none()) throw nb::type_error("None cannot be placed in a field");
     if (agents.contains(agent.ptr())) throw nb::value_error("Agent is already placed");
     if (!grid.isEmpty(native_point(point))) throw nb::value_error("Cell is occupied");
     auto id = available_id(0);
+    if (agents.size() >= reserve_threshold) [[unlikely]] {
+        const auto capacity = width() * height();
+        if (agents.bucket_count() < capacity) agents.reserve(identity_capacity(capacity));
+        reserve_threshold = std::numeric_limits<std::size_t>::max();
+    }
     auto entry = agents.try_emplace(agent.ptr(), NativeAgent{agent, {}, id}).first;
     try {
         if (handles) handles->emplace(id, &entry->second);
