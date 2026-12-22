@@ -12,3 +12,7 @@ set_target_properties(_core PROPERTIES CXX_EXTENSIONS OFF)
 install(TARGETS _core
   LIBRARY DESTINATION agent_harmony
   RUNTIME DESTINATION agent_harmony)
+
+# Override nanobind's size optimization only for the scheduler hot loop.
+set_property(SOURCE schedule/schedule.cpp APPEND PROPERTY COMPILE_OPTIONS
+  "$<$<AND:$<CONFIG:Release>,$<CXX_COMPILER_ID:AppleClang,Clang,GNU>>:-O3>")

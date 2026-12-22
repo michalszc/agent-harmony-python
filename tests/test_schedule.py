@@ -485,3 +485,63 @@ def test_dense_batch_failure_releases_pending_targets() -> None:
     assert ref() is None
     with pytest.raises(RuntimeError, match="closed"):
         schedule.step()
+
+
+def test_cached_callable_result_finalizer_can_register_event() -> None:
+    model = Model(1)
+    schedule = agent_harmony.Schedule(model)
+
+    class Result:
+        def __del__(self) -> None:
+            model.trace.append("released")
+            schedule.schedule_once(Target("later"), schedule.epoch)
+
+    class Callback:
+        def __call__(self, state: Model) -> Result:
+            state.trace.append("original")
+            return Result()
+
+    class Agent:
+        step: Callable[[Model], object] = Callback()
+
+    agent = Agent()
+    schedule.schedule_once(agent, 1)  # type: ignore[arg-type]
+    agent.step = lambda state: state.trace.append("replacement")
+    schedule.step()
+    assert model.trace == ["before", "original", "released", "after"]
+    schedule.step()
+    assert model.trace[4:] == ["before", "later", "advance later", "after"]
+
+
+def test_activity_truth_error_closes_schedule() -> None:
+    class Invalid:
+        def __bool__(self) -> bool:
+            raise LookupError("invalid truth value")
+
+    class Agent(Target):
+        # Exercise truth conversion on arbitrary Python return values.
+        def is_active(self) -> Invalid:  # type: ignore[override]
+            return Invalid()
+
+    model = Model(1)
+    schedule = agent_harmony.Schedule(model)
+    schedule.schedule_repeating(Agent("test"), 1)
+    with pytest.raises(LookupError, match="invalid truth value"):
+        schedule.execute()
+    assert model.trace == ["before", "test", "advance test"]
+    with pytest.raises(RuntimeError, match="closed"):
+        schedule.step()
+
+
+def test_retired_target_finalizer_can_register_event() -> None:
+    model = Model(1)
+    schedule = agent_harmony.Schedule(model)
+
+    class Agent(Target):
+        def __del__(self) -> None:
+            schedule.schedule_once(Target("replacement"), schedule.epoch)
+
+    schedule.schedule_repeating(Agent("original", active=False), 1)
+    schedule.step()
+    schedule.step()
+    assert model.trace[4:] == ["before", "replacement", "advance replacement", "after"]

@@ -46,6 +46,18 @@ nb::object callback(nb::handle owner, const char* name, nb::handle key, bool req
     return checked_callback(nb::steal<nb::object>(PyObject_GetAttr(owner.ptr(), key.ptr())), required);
 }
 
+nb::object checked_result(PyObject* result) {
+    if (!result) throw nb::python_error();
+    return nb::steal<nb::object>(result);
+}
+
+void call_target(nb::handle method, nb::handle state) {
+    // Leave room for a bound method to prepend self without copying arguments.
+    PyObject* args[] = {nullptr, state.ptr()};
+    checked_result(PyObject_Vectorcall(method.ptr(), args + 1,
+                                       PY_VECTORCALL_ARGUMENTS_OFFSET | 1, nullptr));
+}
+
 bool truth(nb::handle value) {
     int result = PyObject_IsTrue(value.ptr());
     if (result < 0) throw nb::python_error();
@@ -76,16 +88,17 @@ Event::Event(nb::object target, Model& model, bool repeating, const TargetCallba
       model(model), repeating(repeating) {}
 
 void Event::step(Model& state) {
-    step_callback(state.state);
+    call_target(step_callback, state.state);
     if (!repeating) retire();
 }
 
 void Event::advance(Model& state) {
-    if (advance_callback.is_valid()) advance_callback(state.state);
+    if (advance_callback.is_valid()) call_target(advance_callback, state.state);
 }
 
 bool Event::isActive() {
-    if (!active_callback.is_valid() || truth(active_callback())) return true;
+    if (!active_callback.is_valid()) return true;
+    if (truth(checked_result(PyObject_CallNoArgs(active_callback.ptr())))) return true;
     retire();
     return false;
 }
