@@ -338,3 +338,152 @@ def test_mid_phase_exception_does_not_keep_unvisited_callbacks_alive() -> None:
     assert caught.value.__traceback__ is not None
     assert ref() is None
     assert state.trace == ["step"]
+
+
+def test_same_receiver_descriptor_keeps_each_captured_method() -> None:
+    state = State()
+    refs: list[weakref.ReferenceType[Callable[[State], None]]] = []
+
+    class Target:
+        def run(self, model: State) -> None:
+            model.trace.append("run")
+
+        @property
+        def step(self) -> Callable[[State], None]:
+            method = self.run
+            refs.append(weakref.ref(method))
+            return method
+
+    target = Target()
+    state.queue.schedule_once(target, 1)
+    state.queue.schedule_once(target, 2)
+    gc.collect()
+    assert refs[0]() is not None and refs[0]() is not refs[1]()
+    state.queue.step()
+    assert refs[0]() is None and refs[1]() is not None
+    state.queue.step()
+    assert refs[1]() is None
+    assert state.trace == ["run", "run"]
+
+
+def test_plain_method_is_live_until_retirement() -> None:
+    from types import MethodType
+
+    state = State()
+
+    class Target:
+        __slots__ = ()
+
+        def step(self, model: State) -> None:
+            model.trace.append("step")
+
+    target = Target()
+    state.queue.schedule_once(target, 1)
+    # Even a plain method can be observed after registration through the
+    # schedule's GC edges. Do not retain a strong reference in this test.
+    refs = [
+        weakref.ref(obj)
+        for obj in gc.get_referents(state.queue)
+        if isinstance(obj, MethodType) and obj.__self__ is target
+    ]
+    assert len(refs) == 1 and refs[0]() is not None
+    state.queue.step()
+    assert state.trace == ["step"] and refs[0]() is None
+
+
+def test_replacement_and_deletion_between_bulk_yields(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from collections.abc import Iterator
+
+    state = State()
+    names = ["original"]
+
+    class Parent:
+        def step(self, model: State) -> None:
+            model.trace.append(names[0])
+
+    class Target(Parent):
+        pass
+
+    target = Target()
+
+    def replacement(self: Target, model: State) -> None:
+        model.trace.append("new")
+
+    def advance(self: Target, model: State) -> None:
+        model.trace.append("advance")
+
+    def targets() -> Iterator[Target]:
+        yield target
+        monkeypatch.setattr(Target, "step", replacement)
+        monkeypatch.setattr(Target, "advance", advance, raising=False)
+        yield target
+        monkeypatch.delattr(Target, "step")
+        monkeypatch.setattr(
+            target, "step", lambda model: model.trace.append("instance")
+        )
+        yield target
+        monkeypatch.delattr(target, "step")
+        monkeypatch.delattr(Target, "advance")
+
+    state.queue.schedule_repeating_many(targets(), 1)
+    names[0] = "closure"
+    state.queue.step()
+    assert state.trace == ["closure", "new", "instance", "advance", "advance"]
+
+
+def test_once_skips_activity_and_optional_attribute_error() -> None:
+    state = State()
+    seen: list[str] = []
+
+    class Target:
+        def __getattribute__(self, name: str) -> object:
+            if name in {"step", "advance", "is_active"}:
+                seen.append(name)
+            return object.__getattribute__(self, name)
+
+        def step(self, model: State) -> None:
+            model.trace.append("step")
+
+        @property
+        def advance(self) -> object:
+            raise AttributeError("missing")
+
+        def is_active(self) -> bool:
+            return False
+
+    target = Target()
+    state.queue.schedule_once(target, 1)
+    state.queue.schedule_repeating(target, 1)
+    state.queue.step()
+    assert seen == ["step", "advance", "step", "advance", "is_active"]
+    assert state.trace == ["step", "step"]
+
+
+def test_instance_callable_cycle_is_collectable() -> None:
+    state = State()
+
+    class Callback:
+        def __init__(self) -> None:
+            self.queue = state.queue
+
+        def __call__(self, model: State) -> None:
+            model.trace.append("saved")
+
+    class Target:
+        def __init__(self) -> None:
+            self.step = Callback()
+
+    target = Target()
+    ref = weakref.ref(target.step)
+    state.queue.schedule_repeating(target, 1)
+    target.step = Callback()
+    del target
+    gc.collect()
+    assert ref() is not None
+    state.queue.step()
+    assert state.trace == ["saved"]
+    state.queue = Schedule(state)
+    gc.collect()
+    assert ref() is None
