@@ -279,3 +279,62 @@ def test_collection_and_registration_while_releasing_last_block() -> None:
     state.queue.step()
     state.queue.step()
     assert state.trace == ["replacement"] * 513
+
+
+def test_replacing_same_size_batch_and_interleaving_repeat_decisions() -> None:
+    state = State()
+
+    class Agent:
+        def __init__(self, name: str) -> None:
+            self.name = name
+
+        def step(self, model: State) -> None:
+            model.trace.append(self.name)
+
+        def advance(self, model: State) -> None:
+            model.trace.append("+" + self.name)
+
+        def is_active(self) -> bool:
+            if self.name == "second" and state.queue.epoch == 1:
+                state.queue.schedule_once(Agent("inserted"), 2)
+                return False
+            return True
+
+    state.queue.schedule_repeating_many([Agent("first"), Agent("second")], 1)
+    state.queue.step()
+    state.queue.step()
+    assert state.trace == [
+        "first",
+        "second",
+        "+first",
+        "+second",
+        "first",
+        "inserted",
+        "+first",
+        "+inserted",
+    ]
+
+
+def test_mid_phase_exception_does_not_keep_unvisited_callbacks_alive() -> None:
+    state = State()
+
+    class Agent:
+        def step(self, model: State) -> None:
+            model.trace.append("step")
+
+    class Fail:
+        def step(self, model: State) -> None:
+            raise RuntimeError("stop")
+
+    last = Agent()
+    ref = weakref.ref(last)
+    state.queue.schedule_once(Agent(), 1)
+    state.queue.schedule_once(Fail(), 1)
+    state.queue.schedule_once(last, 1)
+    del last
+    with pytest.raises(RuntimeError, match="stop") as caught:
+        state.queue.step()
+    gc.collect()
+    assert caught.value.__traceback__ is not None
+    assert ref() is None
+    assert state.trace == ["step"]

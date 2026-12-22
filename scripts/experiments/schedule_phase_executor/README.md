@@ -1,0 +1,28 @@
+# Isolated phase executor experiment
+
+From the repository root with the development environment installed, run
+
+```sh
+.venv/bin/python scripts/experiments/schedule_phase_executor/build.py
+.venv/bin/python scripts/experiments/schedule_phase_executor/benchmark.py
+```
+
+The build copies the C++ sources and pinned headers into a temporary directory.
+It substitutes only the two phase loops and adds trial state to the private
+model. It fails if the expected source anchors change. The output under
+`build/phase-experiment` requires this directory's executor module and is for
+the benchmark subprocesses only. It never replaces the installed extension.
+
+Each subprocess verifies the extension path and the Python caller frame.
+The runner executes both scheduler suites in each mode, then reports median
+execution milliseconds across seven shuffled rounds. The native control uses
+the original loops inside the same experimental binary. Fresh allocates a
+list per phase. Reuse refills a list of the same size. Cached checks every
+callback identity in order before reusing a tuple. Retirement clears both
+collections before releasing events. The C++ engine still selects the batch,
+runs model hooks and interleaves activity decisions with rescheduling.
+
+The extra Python frame is visible in profiles and exception tracebacks and
+consumes recursion depth. The runner's private collections are also visible
+through frame introspection. Matching event traces alone is insufficient to
+enable this in production. Never install this test extension as a wheel.
