@@ -16,3 +16,8 @@ install(TARGETS _core
 # Override nanobind's size optimization only for the scheduler hot loop.
 set_property(SOURCE schedule/schedule.cpp APPEND PROPERTY COMPILE_OPTIONS
   "$<$<AND:$<CONFIG:Release>,$<CXX_COMPILER_ID:AppleClang,Clang,GNU>>:-O3>")
+
+# nanobind's macOS symbol list omits the types used by the method fast path.
+if(APPLE)
+  target_link_options(_core PRIVATE "LINKER:-U,_PyMethod_Type" "LINKER:-U,_PyFunction_Type")
+endif()

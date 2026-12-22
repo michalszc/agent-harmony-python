@@ -162,3 +162,36 @@ def test_error_stops_at_failing_phase(phase: str) -> None:
     assert state.trace == phases[: phases.index(phase) + 1]
     with pytest.raises(RuntimeError, match="closed"):
         state.queue.step()
+
+
+def test_recursive_callback_propagates_recursion_error() -> None:
+    class Agent:
+        def step(self, state: State) -> None:
+            self.step(state)
+
+    state = State()
+    state.queue.schedule_once(Agent(), 1)
+    with pytest.raises(RecursionError):
+        state.queue.step()
+    with pytest.raises(RuntimeError, match="closed"):
+        state.queue.step()
+
+
+def test_bound_method_wrapping_callable_object() -> None:
+    from types import MethodType
+
+    class CallableObject:
+        def __call__(self, owner: object, model: State) -> None:
+            assert owner is agent
+            model.trace.append("generic")
+
+    class Agent:
+        @property
+        def step(self) -> Callable[[State], None]:
+            return MethodType(CallableObject(), self)
+
+    agent = Agent()
+    state = State()
+    state.queue.schedule_once(agent, 1)
+    state.queue.step()
+    assert state.trace == ["generic"]

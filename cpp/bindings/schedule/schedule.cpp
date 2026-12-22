@@ -51,11 +51,19 @@ nb::object checked_result(PyObject* result) {
     return nb::steal<nb::object>(result);
 }
 
-void call_target(nb::handle method, nb::handle state) {
-    // Leave room for a bound method to prepend self without copying arguments.
+nb::object call_target(nb::handle method, nb::handle state = {}) {
+    auto* callback = method.ptr();
+    // Keep the captured method alive. Its receiver may differ from the target.
+    if (PyMethod_Check(callback) && PyFunction_Check(PyMethod_GET_FUNCTION(callback))) {
+        PyObject* args[] = {nullptr, PyMethod_GET_SELF(callback), state.ptr()};
+        return checked_result(PyObject_Vectorcall(
+            PyMethod_GET_FUNCTION(callback), args + 1,
+            PY_VECTORCALL_ARGUMENTS_OFFSET | (state.is_valid() ? 2 : 1), nullptr));
+    }
+    if (!state.is_valid()) return checked_result(PyObject_CallNoArgs(callback));
     PyObject* args[] = {nullptr, state.ptr()};
-    checked_result(PyObject_Vectorcall(method.ptr(), args + 1,
-                                       PY_VECTORCALL_ARGUMENTS_OFFSET | 1, nullptr));
+    return checked_result(PyObject_Vectorcall(callback, args + 1,
+                                             PY_VECTORCALL_ARGUMENTS_OFFSET | 1, nullptr));
 }
 
 bool truth(nb::handle value) {
@@ -98,7 +106,7 @@ void Event::advance(Model& state) {
 
 bool Event::isActive() {
     if (!active_callback.is_valid()) return true;
-    if (truth(checked_result(PyObject_CallNoArgs(active_callback.ptr())))) return true;
+    if (truth(call_target(active_callback))) return true;
     retire();
     return false;
 }
