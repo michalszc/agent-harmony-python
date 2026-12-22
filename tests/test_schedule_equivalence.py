@@ -490,3 +490,92 @@ def test_instance_callable_cycle_is_collectable() -> None:
     state.queue = Schedule(state)
     gc.collect()
     assert ref() is None
+
+
+def test_slotted_missing_hooks_can_change_between_yields() -> None:
+    from collections.abc import Iterator
+
+    state = State()
+
+    class Parent:
+        __slots__ = ()
+
+        def step(self, model: State) -> None:
+            model.trace.append("s")
+
+    class Target(Parent):
+        __slots__ = ()
+
+    def advance(self: Parent, model: State) -> None:
+        model.trace.append("a")
+
+    def active(self: Parent) -> bool:
+        state.trace.append("r")
+        return False
+
+    def targets() -> Iterator[Target]:
+        yield Target()
+        yield Target()
+        type.__setattr__(Parent, "advance", advance)
+        type.__setattr__(Target, "is_active", active)
+        yield Target()
+        type.__delattr__(Parent, "advance")
+        type.__delattr__(Target, "is_active")
+        yield Target()
+
+    state.queue.schedule_repeating_many(targets(), 1)
+    state.queue.step()
+    assert state.trace == ["s"] * 4 + ["a", "r"]
+    state.trace.clear()
+    state.queue.step()
+    assert state.trace == ["s"] * 3
+
+
+def test_slotted_descriptor_raising_attribute_error_is_not_cached() -> None:
+    state = State()
+    calls = []
+
+    class Target:
+        __slots__ = ()
+
+        def step(self, model: State) -> None:
+            pass
+
+        @property
+        def is_active(self) -> Callable[[], bool]:
+            calls.append(1)
+            if len(calls) == 1:
+                raise AttributeError
+            raise ValueError("lookup")
+
+    with pytest.raises(ValueError, match="lookup"):
+        state.queue.schedule_repeating_many([Target()] * 2, 1)
+    assert calls == [1, 1]
+
+
+def test_missing_hook_hint_does_not_skip_instance_or_custom_lookup() -> None:
+    state = State()
+
+    class Plain:
+        __slots__ = ()
+
+        def step(self, model: State) -> None:
+            model.trace.append("s")
+
+    class Instance(Plain):
+        def __init__(self) -> None:
+            self.advance: Callable[[State], None] = lambda model: model.trace.append(
+                "instance"
+            )
+
+    class Dynamic(Plain):
+        __slots__ = ()
+
+        def __getattr__(self, name: str) -> Callable[[State], None]:
+            if name == "advance":
+                return lambda model: model.trace.append("dynamic")
+            raise AttributeError(name)
+
+    state.queue.schedule_repeating_many([Plain(), Instance(), Plain(), Dynamic()], 1)
+    state.queue.step()
+    assert state.trace == ["s"] * 4 + ["instance", "dynamic"]

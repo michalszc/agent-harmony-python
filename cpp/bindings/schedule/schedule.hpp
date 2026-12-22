@@ -35,6 +35,11 @@ struct TargetCallbackNames {
     nb::object step;
     nb::object advance;
     nb::object is_active;
+#if PY_VERSION_HEX < 0x030D0000
+    // A hint selects a lookup strategy, never a cached attribute result.
+    mutable bool missing_advance = false;
+    mutable bool missing_active = false;
+#endif
 };
 
 struct Event {

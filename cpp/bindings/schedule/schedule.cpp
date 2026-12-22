@@ -46,6 +46,43 @@ nb::object callback(nb::handle owner, const char* name, nb::handle key, bool req
     return checked_callback(nb::steal<nb::object>(PyObject_GetAttr(owner.ptr(), key.ptr())), required);
 }
 
+#if PY_VERSION_HEX < 0x030D0000
+// 3.12 raises and clears AttributeError for every missing optional hook.
+// Only scan small, dictionary-free targets. Check all bases on every use,
+// without calling user-defined equality, getters or descriptors.
+bool absent_on_simple_target(PyTypeObject* type, PyObject* key) {
+    // Bound the extra work for complex types. The caps cover a slotted
+    // target with one simple base and object, including its slot descriptors.
+    if (type->tp_dictoffset || (type->tp_flags & Py_TPFLAGS_MANAGED_DICT) ||
+        type->tp_getattro != PyObject_GenericGetAttr || type->tp_getattr ||
+        !type->tp_mro || PyTuple_GET_SIZE(type->tp_mro) > 3)
+        return false;
+    for (Py_ssize_t i = 0; i < PyTuple_GET_SIZE(type->tp_mro); ++i) {
+        auto* base = reinterpret_cast<PyTypeObject*>(PyTuple_GET_ITEM(type->tp_mro, i));
+        if (base == &PyBaseObject_Type) continue;
+        auto* dict = PyType_GetDict(base);
+        if (!dict || !PyDict_CheckExact(dict) || PyDict_Size(dict) > 12) return false;
+        Py_ssize_t pos = 0;
+        PyObject* name;
+        while (PyDict_Next(dict, &pos, &name, nullptr)) {
+            if (!PyUnicode_CheckExact(name) || name == key ||
+                (PyUnicode_GET_LENGTH(name) == PyUnicode_GET_LENGTH(key) &&
+                 PyUnicode_Compare(name, key) == 0))
+                return false;
+        }
+    }
+    return true;
+}
+
+nb::object optional_callback(nb::handle owner, const char* name, nb::handle key,
+                             bool& missing) {
+    if (missing && absent_on_simple_target(Py_TYPE(owner.ptr()), key.ptr())) return {};
+    auto method = callback(owner, name, key);
+    missing = !method.is_valid();
+    return method;
+}
+#endif
+
 nb::object checked_result(PyObject* result) {
     if (!result) throw nb::python_error();
     return nb::steal<nb::object>(result);
@@ -91,8 +128,15 @@ TargetCallbackNames::TargetCallbackNames()
 
 Event::Event(nb::object target, Model& model, bool repeating, const TargetCallbackNames& names)
     : target(std::move(target)), step_callback(callback(this->target, "step", names.step, true)),
+#if PY_VERSION_HEX < 0x030D0000
+      advance_callback(optional_callback(this->target, "advance", names.advance,
+                                         names.missing_advance)),
+      active_callback(repeating ? optional_callback(this->target, "is_active", names.is_active,
+                                                     names.missing_active) : nb::object{}),
+#else
       advance_callback(callback(this->target, "advance", names.advance)),
       active_callback(repeating ? callback(this->target, "is_active", names.is_active) : nb::object{}),
+#endif
       model(&model), repeating(repeating) {}
 
 void Event::step(Model& state) {
