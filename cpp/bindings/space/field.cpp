@@ -22,7 +22,7 @@ void Field::place(nb::object agent, Point point) {
     auto id = available_id(0);
     auto entry = agents.try_emplace(agent.ptr(), NativeAgent{agent, {}, id}).first;
     try {
-        handles.emplace(id, &entry->second);
+        if (handles) handles->emplace(id, &entry->second);
     } catch (...) {
         agents.erase(entry);
         throw;
@@ -39,7 +39,7 @@ void Field::move(nb::handle agent, Point point) {
 void Field::remove(nb::handle agent) {
     auto& record = require_agent(agent);
     grid.removeAgent(record);
-    handles.erase(record.id);
+    if (handles) handles->erase(record.id);
     auto removed = agents.extract(agent.ptr());
 }
 
@@ -79,9 +79,26 @@ std::optional<std::uint64_t> Field::id_of(nb::handle agent) const {
     return found->second.id;
 }
 
-nb::object Field::agent_by_id(std::uint64_t id) const {
-    auto found = handles.find(id);
-    return found == handles.end() ? nb::none() : found->second->object;
+void Field::build_handle_index() {
+    // Publish only a complete index, even if an allocation fails.
+    HandleIndex index;
+    index.reserve(agents.size());
+    if (next_id - 1 == agents.size()) {
+        // With no retired IDs, insert in ID order to keep sequential lookups
+        // local. Never allocate scratch space based on historical population.
+        std::vector<NativeAgent*> ordered(agents.size());
+        for (auto& [key, record] : agents) ordered[record.id - 1] = &record;
+        for (auto* record : ordered) index.emplace(record->id, record);
+    } else {
+        for (auto& [key, record] : agents) index.emplace(record.id, &record);
+    }
+    handles.emplace(std::move(index));
+}
+
+nb::object Field::agent_by_id(std::uint64_t id) {
+    auto& index = ensure_handle_index();
+    auto found = index.find(id);
+    return found == index.end() ? nb::none() : found->second->object;
 }
 
 int Field::traverse(PyObject* self, visitproc visit, void* arg) {
@@ -98,7 +115,7 @@ int Field::clear(PyObject* self) {
     for (auto& [key, agent] : field.agents) field.grid.removeAgent(agent);
     // Finalizers can run when references are dropped. Empty both structures first.
     decltype(agents) removed;
-    field.handles.clear();
+    field.handles.reset();
     removed.swap(field.agents);
     return 0;
 }

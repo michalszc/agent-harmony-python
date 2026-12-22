@@ -44,7 +44,7 @@ public:
     nb::object neighbor_counts(std::size_t radius, bool moore, bool include_center,
                                nb::handle mask) const;
     std::optional<std::uint64_t> id_of(nb::handle agent) const;
-    nb::object agent_by_id(std::uint64_t id) const;
+    nb::object agent_by_id(std::uint64_t id);
     void apply_batch(nb::handle place, nb::handle place_at, nb::handle move, nb::handle remove);
 
     static int traverse(PyObject* self, visitproc visit, void* arg);
@@ -60,7 +60,13 @@ private:
 
     // The map owns records at stable addresses. Both the grid and handles borrow them.
     std::unordered_map<PyObject*, NativeAgent> agents;
-    std::unordered_map<std::uint64_t, NativeAgent*> handles;
+    using HandleIndex = std::unordered_map<std::uint64_t, NativeAgent*>;
+    void build_handle_index();
+    HandleIndex& ensure_handle_index() {
+        if (!handles) [[unlikely]] build_handle_index();
+        return *handles;
+    }
+    std::optional<HandleIndex> handles;
     agh::Field<NativeAgent> grid;
     std::uint64_t next_id = 1;
 };

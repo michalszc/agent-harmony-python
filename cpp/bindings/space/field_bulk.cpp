@@ -173,11 +173,12 @@ void Field::apply_batch(nb::handle place, nb::handle place_at, nb::handle move, 
     std::unordered_set<std::uint64_t> changed;
     std::unordered_set<std::size_t> destinations;
     decltype(agents) new_agents;
-    decltype(handles) new_handles;
+    HandleIndex new_handles;
+    auto& index = ensure_handle_index();
 
     auto departing_agent = [&](std::uint64_t id) {
-        auto found = handles.find(id);
-        if (found == handles.end()) throw nb::key_error("Unknown agent handle");
+        auto found = index.find(id);
+        if (found == index.end()) throw nb::key_error("Unknown agent handle");
         if (!changed.insert(id).second) throw nb::value_error("Duplicate agent in batch");
         return found->second;
     };
@@ -215,15 +216,15 @@ void Field::apply_batch(nb::handle place, nb::handle place_at, nb::handle move, 
     std::vector<decltype(agents)::node_type> removed;
     removed.reserve(departing.size());
     agents.reserve(agents.size() + new_agents.size());
-    handles.reserve(handles.size() + new_handles.size());
+    index.reserve(index.size() + new_handles.size());
     for (auto* agent : departing) {
         grid.removeAgent(*agent);
-        handles.erase(agent->id);
+        index.erase(agent->id);
         removed.push_back(agents.extract(agent->object.ptr()));
     }
     for (auto [agent, point] : arriving) grid.removeAgent(*agent);
     agents.merge(new_agents);
-    handles.merge(new_handles);
+    index.merge(new_handles);
     next_id += objects.size();
     for (auto [agent, point] : arriving) grid.addAgent(*agent, point);
 }

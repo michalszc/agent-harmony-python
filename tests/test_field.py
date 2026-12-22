@@ -85,11 +85,14 @@ def test_invalid_mutations_preserve_membership() -> None:
         field.move(first, (2, 1))
 
 
-def test_field_releases_agents_on_removal_and_cycle_collection() -> None:
+@pytest.mark.parametrize("indexed", [False, True])
+def test_field_releases_agents_on_removal_and_cycle_collection(indexed: bool) -> None:
     field: agent_harmony.Field[Agent] = agent_harmony.Field(2, 2)
     agent = Agent(1, field)
     reference = weakref.ref(agent)
     field.place(agent, (0, 0))
+    if indexed:
+        assert field.agent_by_id(1) is agent
     del agent
     assert field.get((0, 0)) is reference()
     stored = field.get((0, 0))
@@ -275,3 +278,28 @@ def test_bulk_updates_validate_before_mutation() -> None:
 def rows(*values: tuple[int, ...]) -> memoryview:
     data = array("Q", (value for row in values for value in row))
     return memoryview(data).cast("B").cast("Q", (len(values), len(values[0])))
+
+
+@pytest.mark.parametrize("early_lookup", [False, True])
+def test_handles_survive_delayed_lookup_and_reinsertion(early_lookup: bool) -> None:
+    field: agent_harmony.Field[Agent] = agent_harmony.Field(3, 1)
+    first, second = Agent(1), Agent(1)
+    if early_lookup:
+        assert field.agent_by_id(1) is None
+    field.place(first, (0, 0))
+    with pytest.raises(ValueError):
+        field.place(second, (0, 0))
+    field.place(second, (1, 0))
+    snapshot = field.cell_ids()
+    field.remove(first)
+    field.move(second, (0, 0))
+    field.place(first, (2, 0))
+    assert [snapshot[0, x] for x in range(3)] == [1, 2, 0]
+    assert field.id_of(first) == 3
+    assert field.agent_by_id(1) is None
+    assert field.agent_by_id(2) is second
+    assert field.agent_by_id(3) is first
+    field.remove(second)
+    assert field.agent_by_id(2) is None
+    assert field.agent_by_id(0) is None
+    assert field.agent_by_id(2**64 - 1) is None
