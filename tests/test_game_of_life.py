@@ -182,3 +182,29 @@ def test_flat_snapshot_tracks_current_board(life: ModuleType, size: int) -> None
             assert model.flat_counts[cell.index] == model.neighbor_counts[y, x]
     if size > 1:
         assert model.flat_counts[1] != previous[1]
+
+
+def test_mask_uses_live_cells_once_per_epoch(life: ModuleType) -> None:
+    model = life.Life(random_board(7), 3)
+    field = model.field
+    calls: list[bytes] = []
+
+    class RecordingField:
+        width = height = 7
+
+        def neighbor_counts(self, *, mask: memoryview) -> memoryview:
+            assert mask.shape == (7, 7)
+            calls.append(mask.tobytes())
+            counts: memoryview = field.neighbor_counts(mask=mask)
+            return counts
+
+    model.field = RecordingField()
+    schedule = life.schedule_life(model)
+    for epoch in range(1, 4):
+        cell = model.cells[2][4]
+        assert field.get((4, 2)) is cell
+        cell.alive = not cell.alive
+        expected = bytes(int(value) for row in model.rows() for value in row)
+        schedule.step()
+        assert len(calls) == epoch
+        assert calls[-1] == expected

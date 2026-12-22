@@ -30,7 +30,7 @@ class Life(ScheduleModel):
         return epoch >= self.epochs
 
     def before_step(self) -> None:
-        alive = bytes(cell.alive for row in self.cells for cell in row)
+        alive = bytes([cell.alive for row in self.cells for cell in row])
         mask = memoryview(alive).cast("B", (self.field.height, self.field.width))
         self.neighbor_counts = self.field.neighbor_counts(mask=mask)
         # Reshape the same unsigned 64-bit counts without copying them.
