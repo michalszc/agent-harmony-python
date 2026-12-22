@@ -373,3 +373,115 @@ def test_bulk_repeating_added_in_callback_waits_for_next_batch() -> None:
         "advance later",
         "after",
     ]
+
+
+@pytest.mark.parametrize("size", [8191, 8192, 8193])
+def test_dense_repeats_merge_with_pending_and_new_events(size: int) -> None:
+    model = Model(4)
+    schedule = agent_harmony.Schedule(model)
+    schedule.schedule_repeating(Target("slow"), 1, interval=3, order=1)
+    schedule.schedule_once(Target("pending"), 4, order=1)
+    schedule.schedule_repeating_many(
+        [Target("fast")] * (size - 2), 2, interval=2, order=1
+    )
+    schedule.step()
+    schedule.step()
+    assert schedule.epoch == 2
+    model.trace.clear()
+    schedule.schedule_once(Target("early"), 4)
+    schedule.schedule_once(Target("new"), 4, order=1)
+    schedule.execute()
+    names = ["early", "pending", "slow", *(["fast"] * (size - 2)), "new"]
+    assert model.trace == [
+        "before",
+        *names,
+        *(f"advance {name}" for name in names),
+        "after",
+    ]
+
+
+def test_registration_in_each_phase_waits_for_next_batch() -> None:
+    class Hooks(Model):
+        def before_step(self) -> None:
+            super().before_step()
+            if not added:
+                add("before")
+
+        def after_step(self) -> None:
+            if "after" not in added:
+                add("after")
+            super().after_step()
+
+    class Agent:
+        def step(self, model: Model) -> None:
+            add("step")
+
+        def advance(self, model: Model) -> None:
+            add("advance")
+
+        def is_active(self) -> bool:
+            add("active")
+            return False
+
+    added: list[str] = []
+    model = Hooks(2)
+    schedule: agent_harmony.Schedule[Model] = agent_harmony.Schedule(model)
+
+    def add(phase: str) -> None:
+        added.append(phase)
+        schedule.schedule_once(Target(phase), schedule.epoch)
+
+    schedule.schedule_repeating(Agent(), 1)
+    schedule.step()
+    assert model.trace == ["before", "after"]
+    assert added == ["before", "step", "advance", "active", "after"]
+    model.trace.clear()
+    schedule.step()
+    assert schedule.epoch == 1
+    assert model.trace == [
+        "before",
+        *added,
+        *(f"advance {name}" for name in added),
+        "after",
+    ]
+
+
+def test_duplicate_registration_retires_independently() -> None:
+    decisions = iter([True, False, False])
+
+    class Duplicate(Target):
+        def is_active(self) -> bool:
+            return next(decisions)
+
+    model = Model(2)
+    schedule = agent_harmony.Schedule(model)
+    agent = Duplicate("same")
+    ref = weakref.ref(agent)
+    schedule.schedule_repeating_many([agent, agent], 1)
+    del agent
+    schedule.step()
+    assert ref() is not None
+    schedule.step()
+    gc.collect()
+    assert ref() is None
+    assert model.trace.count("same") == 3
+
+
+def test_dense_batch_failure_releases_pending_targets() -> None:
+    class Broken(Target):
+        def advance(self, model: Model) -> None:
+            raise LookupError("advance failed")
+
+    model = Model(3)
+    schedule = agent_harmony.Schedule(model)
+    pending = Target("pending")
+    ref = weakref.ref(pending)
+    schedule.schedule_repeating_many([Broken("bad")] * 8192, 1)
+    schedule.schedule_once(pending, 2)
+    del pending
+    with pytest.raises(LookupError, match="advance failed"):
+        schedule.execute()
+    gc.collect()
+    assert ref() is None
+    with pytest.raises(RuntimeError, match="closed"):
+        schedule.step()
