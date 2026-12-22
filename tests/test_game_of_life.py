@@ -1,7 +1,9 @@
+import random
 import subprocess
 import sys
 from importlib import util
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
@@ -72,11 +74,18 @@ def test_documented_example_command() -> None:
     ]
 
 
-def test_every_cell_is_scheduled_independently(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.fixture
+def life() -> ModuleType:
     spec = util.spec_from_file_location("game_of_life_example", EXAMPLE)
     assert spec is not None and spec.loader is not None
     life = util.module_from_spec(spec)
     spec.loader.exec_module(life)
+    return life
+
+
+def test_every_cell_is_scheduled_independently(
+    monkeypatch: pytest.MonkeyPatch, life: ModuleType
+) -> None:
     model = life.Life(("010", "010", "010"), epochs=2)
     cells = [model.field.get((x, y)) for y in range(3) for x in range(3)]
     assert len({id(cell) for cell in cells}) == 9
@@ -102,3 +111,55 @@ def test_every_cell_is_scheduled_independently(monkeypatch: pytest.MonkeyPatch) 
     assert all(
         model.field.get((x, y)) is cells[y * 3 + x] for y in range(3) for x in range(3)
     )
+
+
+def reference_step(rows: tuple[str, ...]) -> tuple[str, ...]:
+    size = len(rows)
+
+    def update(x: int, y: int) -> str:
+        # Toroidal wrapping can map several offsets to the same tiny-board cell.
+        neighbors = {
+            ((x + dx) % size, (y + dy) % size) for dx in (-1, 0, 1) for dy in (-1, 0, 1)
+        } - {(x, y)}
+        count = sum(rows[j][i] == "1" for i, j in neighbors)
+        return "1" if count == 3 or (count == 2 and rows[y][x] == "1") else "0"
+
+    return tuple("".join(update(x, y) for x in range(size)) for y in range(size))
+
+
+def random_board(size: int) -> tuple[str, ...]:
+    rng = random.Random(size)
+    return tuple("".join(rng.choices("01", k=size)) for _ in range(size))
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        *(random_board(n) for n in (3, 7, 16, 31)),
+        ("1",),
+        ("11", "10"),
+        ("000",) * 3,
+        ("1111",) * 4,
+        ("0000", "0110", "0110", "0000"),
+        ("00000", "00000", "11001", "00000", "00000"),
+        ("01000", "00100", "11100", "00000", "00000"),
+    ],
+)
+def test_each_epoch_matches_reference(life: ModuleType, rows: tuple[str, ...]) -> None:
+    model = life.Life(rows, 12)
+    schedule = life.schedule_life(model)
+    for epoch in range(1, 13):
+        rows = reference_step(rows)
+        schedule.step()
+        assert schedule.epoch == epoch
+        assert model.rows() == rows
+
+
+@pytest.mark.parametrize("size", [10, 50, 100, 250, 500])
+def test_bundled_first_epoch(life: ModuleType, size: int) -> None:
+    rows = tuple(
+        (INITIAL_STATES / f"{size}.txt").read_text(encoding="ascii").splitlines()
+    )
+    model = life.Life(rows, 1)
+    life.schedule_life(model).execute()
+    assert model.rows() == reference_step(rows)
