@@ -42,6 +42,14 @@ def check_installed(python: Path, project: Path, environment: dict[str, str]) ->
     )
     if output.strip() != "(2, 0)":
         raise ValueError(f"Unexpected README output: {output!r}")
+    if sys.platform != "win32":
+        # The CLI verifies that all seven trials agree and uses Unix RSS metrics.
+        subprocess.run(
+            [*command, "benchmarks/game_of_life.py", "--size", "10", "--epochs", "10"],
+            cwd=project,
+            env=environment,
+            check=True,
+        )
 
 
 def main() -> None:

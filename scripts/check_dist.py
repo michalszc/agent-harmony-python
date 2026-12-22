@@ -69,20 +69,16 @@ def check_wheel(path: Path, name: str, version: str) -> None:
         wheel_metadata = BytesParser().parsebytes(wheel.read(dist_info + "WHEEL"))
         if wheel_metadata["Root-Is-Purelib"] != "false":
             raise ValueError("Native wheel must not be marked as pure Python")
-        if any(
-            f.startswith(
-                (
-                    "external/",
-                    "cpp/",
-                    "tests/",
-                    "scripts/",
-                    "examples/",
-                    "benchmarks/",
-                    "experiments/",
-                )
-            )
-            for f in files
-        ):
+        development = {
+            "external",
+            "cpp",
+            "tests",
+            "scripts",
+            "examples",
+            "benchmarks",
+            "experiments",
+        }
+        if any(development.intersection(Path(f).parts) for f in files):
             raise ValueError("Wheel contains development-only sources")
 
 
@@ -104,6 +100,7 @@ def check_sdist(path: Path, name: str, version: str) -> None:
                 f"examples/game_of_life/initial_states/{size}.txt"
                 for size in (10, 50, 100, 250, 500)
             ),
+            "benchmarks/README.md",
             "benchmarks/callback_storage.py",
             "benchmarks/field.py",
             "benchmarks/field_memory.py",

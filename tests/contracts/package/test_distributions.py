@@ -78,7 +78,7 @@ def test_rejects_stale_metadata(field: str) -> None:
         CHECK.check_metadata(info.as_bytes(), info["Name"], info["Version"])
 
 
-def test_sdist_requires_game_of_life(tmp_path: Path) -> None:
+def test_sdist_requires_benchmarks_and_example_inputs(tmp_path: Path) -> None:
     path = tmp_path / "incomplete.tar.gz"
     with tarfile.open(path, "w:gz") as archive:
         archive.addfile(tarfile.TarInfo("package/PKG-INFO"))
@@ -86,9 +86,16 @@ def test_sdist_requires_game_of_life(tmp_path: Path) -> None:
         CHECK.check_sdist(path, "agent-harmony", "0.1.0")
     for required in ("initial_states/LICENSE", "examples/game_of_life/main.py"):
         assert required in str(error.value)
-    for script in (Path(__file__).parents[3] / "benchmarks").glob("*.py"):
-        assert f"benchmarks/{script.name}" in str(error.value)
-    assert "benchmarks/game_of_life.py" in str(error.value)
+    for name in (
+        "README.md",
+        "callback_storage.py",
+        "field.py",
+        "field_memory.py",
+        "game_of_life.py",
+        "schedule.py",
+        "schedule_memory.py",
+    ):
+        assert f"benchmarks/{name}" in str(error.value)
 
 
 def test_sdist_rejects_experiments(tmp_path: Path) -> None:
@@ -104,6 +111,8 @@ def test_sdist_rejects_experiments(tmp_path: Path) -> None:
     [
         "experiments/demo.py",
         "benchmarks/demo.py",
+        "agent_harmony/benchmarks/demo.py",
+        "agent_harmony/experiments/demo.py",
         "examples/main.py",
         "scripts/demo.py",
     ],
