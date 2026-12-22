@@ -261,10 +261,37 @@ def test_ci_checks_release_automation_changes() -> None:
     checks = ci["jobs"]["quality-checks"]["strategy"]["matrix"]["check"]
     assert {"lint", "format-check", "type-check", "test"} <= set(checks)
     makefile = (ROOT / "Makefile").read_text()
-    assert "ruff check src/ tests/ scripts/" in makefile
-    assert "ruff format --diff src/ tests/ scripts/" in makefile
-    assert "mypy src/agent_harmony/ tests/ scripts/" in makefile
+    for command in (
+        "ruff check",
+        "ruff check --fix",
+        "ruff format",
+        "ruff format --diff",
+        "mypy",
+    ):
+        source = "src/agent_harmony/" if command == "mypy" else "src/"
+        assert f"{command} {source} tests/ scripts/ examples/ benchmarks/" in makefile
     assert "pytest $(TEST_PATH) $(PYTEST_ARGS)" in makefile
+
+
+def test_benchmark_is_opt_in() -> None:
+    output = subprocess.check_output(
+        [
+            "make",
+            "-n",
+            "benchmark",
+            "BENCHMARK=game_of_life",
+            "BENCHMARK_ARGS=--size 10 --epochs 2",
+        ],
+        cwd=ROOT,
+        text=True,
+    )
+    assert "benchmarks/game_of_life.py --size 10 --epochs 2" in output
+    assert "benchmarks/" not in subprocess.check_output(
+        ["make", "-n", "test"], cwd=ROOT, text=True
+    )
+    for job in workflow("ci")["jobs"].values():
+        for step in job["steps"]:
+            assert "make benchmark" not in step.get("run", "")
 
 
 def test_ci_combines_compatibility_with_wheel_builds() -> None:
@@ -289,6 +316,9 @@ def test_ci_combines_compatibility_with_wheel_builds() -> None:
     ("path", "expected"),
     [
         ("README.md", False),
+        ("benchmarks/schedule.py", True),
+        ("benchmarks/README.md", False),
+        ("experiments/local.py", False),
         ("CONTRIBUTING.md", False),
         ("NOTICE", False),
         ("LICENSE-UPSTREAM", False),
@@ -357,7 +387,7 @@ def test_docs_configures_and_uploads_pages_during_build() -> None:
     assert [step["name"] for step in deploy["steps"]] == ["Deploy to GitHub Pages"]
 
 
-@pytest.mark.parametrize("name", ["ci", "cd", "docs", "notebooks"])
+@pytest.mark.parametrize("name", ["ci", "cd", "docs"])
 def test_workflows_install_through_make(name: str) -> None:
     steps = [step for job in workflow(name)["jobs"].values() for step in job["steps"]]
     installs = [step for step in steps if "Install" in step.get("name", "")]
@@ -389,13 +419,10 @@ def test_development_install_can_skip_hooks(install_hooks: str) -> None:
     assert ("pre_commit install" in result.stdout) is (install_hooks == "1")
 
 
-def test_workflows_use_make_for_summary_checks() -> None:
+def test_ci_uses_make_for_summary_checks() -> None:
     ci = workflow("ci")
     steps = ci["jobs"]["quality-checks"]["steps"]
     assert steps[-1]["run"] == 'make ci-check CHECK="${{ matrix.check }}"'
-    assert workflow("notebooks")["jobs"]["validate"]["steps"][-1]["run"] == (
-        "make ci-check CHECK=notebooks-check"
-    )
 
 
 @pytest.mark.parametrize("exit_code", [0, 1])

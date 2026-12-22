@@ -15,15 +15,18 @@ def test_clean_preserves_sources_and_environment(tmp_path: Path) -> None:
     preserved = [
         ".venv/marker",
         ".git/marker",
+        "experiments/local.py",
+        "benchmarks/field.py",
         "documentation/index.md",
-        "examples/basic_usage.ipynb",
-        "examples/basic_usage.py",
+        "examples/game_of_life/main.py",
+        "examples/game_of_life/initial_states/10.txt",
         "external/agent-harmony/include/header.hpp",
         "src/agent_harmony/__init__.py",
         "release-metadata.json",
     ]
     generated = [
         "build/library.so",
+        "benchmarks/__pycache__/field.pyc",
         "dist/package.whl",
         "docs/index.html",
         ".pytest_cache/marker",

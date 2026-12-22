@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import subprocess
 import sys
 import tarfile
@@ -15,14 +16,40 @@ SMOKE = """
 from importlib import machinery, metadata, resources
 import agent_harmony
 from agent_harmony import _core
+from agent_harmony.schedule import Schedule
+from agent_harmony.space.field import Field
 assert agent_harmony.__version__ == metadata.version('agent-harmony')
 assert _core.__version__ == agent_harmony.__version__
 assert any(_core.__file__.endswith(s) for s in machinery.EXTENSION_SUFFIXES)
 assert resources.files('agent_harmony').joinpath('py.typed').is_file()
 assert resources.files('agent_harmony').joinpath('_core.pyi').is_file()
+assert resources.files('agent_harmony').joinpath('space', 'field.pyi').is_file()
+assert resources.files('agent_harmony').joinpath('schedule', 'schedule.pyi').is_file()
+assert Field is agent_harmony.Field is _core.Field
+assert Schedule is agent_harmony.Schedule is _core.Schedule
 assert 'site-packages' in _core.__file__
 print('Installed native package:', agent_harmony.__version__)
 """
+
+
+def check_installed(python: Path, project: Path, environment: dict[str, str]) -> None:
+    readme = (project / "README.md").read_text(encoding="utf-8")
+    (example,) = re.findall(r"```python\n(.*?)\n```", readme, re.DOTALL)
+    command = [str(python), "-I"]
+    subprocess.run([*command, "-c", SMOKE], cwd=project, env=environment, check=True)
+    output = subprocess.check_output(
+        [*command, "-c", example], cwd=project, env=environment, text=True
+    )
+    if output.strip() != "(2, 0)":
+        raise ValueError(f"Unexpected README output: {output!r}")
+    if sys.platform != "win32":
+        # The CLI verifies that all seven trials agree and uses Unix RSS metrics.
+        subprocess.run(
+            [*command, "benchmarks/game_of_life.py", "--size", "10", "--epochs", "10"],
+            cwd=project,
+            env=environment,
+            check=True,
+        )
 
 
 def main() -> None:
@@ -56,13 +83,11 @@ def main() -> None:
             env=environment,
             check=True,
         )
-        subprocess.run(
-            [str(python), "-I", "-c", SMOKE], cwd=root, env=environment, check=True
-        )
         source = root / "source"
         with tarfile.open(sdists[0]) as archive:
             archive.extractall(source, filter="data")
         project = next(source.iterdir())
+        check_installed(python, project, environment)
         # Reuse approved build tools; the source build has no Git metadata and
         # cannot download upstream sources or Python build dependencies.
         environment["PIP_NO_INDEX"] = "1"
@@ -98,9 +123,7 @@ def main() -> None:
             env=environment,
             check=True,
         )
-        subprocess.run(
-            [str(python), "-I", "-c", SMOKE], cwd=root, env=environment, check=True
-        )
+        check_installed(python, project, environment)
 
 
 if __name__ == "__main__":

@@ -1,17 +1,14 @@
 # Agent-Harmony Python
 
-Python bindings for the [Agent-Harmony C++20 library](https://github.com/Tosiekdev/Agent-Harmony).
+Write agent rules in Python and use the [Agent-Harmony C++20 engine](https://github.com/Tosiekdev/Agent-Harmony)
+for spatial queries and event ordering. Version 0.1.0 includes two main types.
 
-!!! note "v0.0.0 — Repository foundation"
+- [Field](reference/space/field.md) tracks agents on a grid, counts neighbors
+  and applies batches of moves atomically.
+- [Schedule](reference/schedule/index.md) runs one-time and repeating events.
+  Use separate step and advance phases when agents need to decide together
+  before publishing their changes.
 
-    This release establishes packaging, a native extension, tests, and development
-    infrastructure. No agent, model, scheduling, spatial, or visualization APIs
-    are exposed yet.
-
-Start with [installation](getting-started/installation.md), verify the
-[package import](getting-started/quickstart.md), and inspect the
-[API reference](reference/index.md). [Examples](examples.md) contain only
-metadata checks. [Release notes](release-notes.md) describe this milestone.
-
-The Python interface, native bindings, and pinned upstream sources remain
-separate. Future bindings will build on existing upstream capabilities.
+Start with [installation](getting-started/installation.md) and the
+[quick start](getting-started/quickstart.md). The [API reference](reference/index.md)
+covers `Field` and `Schedule`. See [examples](examples.md) for the Game of Life model.

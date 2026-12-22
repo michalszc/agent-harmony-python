@@ -1,9 +1,8 @@
 # API reference
 
-Version 0.0.0 exposes `agent_harmony.__version__`, a string sourced from the
-package build metadata. Importing the package loads the native extension.
-There are no public simulation classes or functions yet. `_core` remains internal.
+- [Space → Field](space/field.md) covers spatial storage, neighborhoods, and
+  bulk updates.
+- [Schedule](schedule/index.md) covers event scheduling, model and target
+  protocols, and base classes with default hooks.
 
-::: agent_harmony
-    options:
-      members: false
+`agent_harmony.__version__` reports the installed package version.

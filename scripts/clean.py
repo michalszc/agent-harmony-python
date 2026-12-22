@@ -31,11 +31,16 @@ def clean(root: Path) -> None:
         "format_output.txt",
         "mypy_output.txt",
         "version_output.txt",
-        "notebooks_output.txt",
         "publish_output.txt",
     ):
         remove(root / name)
-    for source in (root / "src", root / "tests", root / "scripts", root / "examples"):
+    for source in (
+        root / "src",
+        root / "tests",
+        root / "scripts",
+        root / "examples",
+        root / "benchmarks",
+    ):
         if source.is_dir():
             for cache in source.rglob("__pycache__"):
                 remove(cache)

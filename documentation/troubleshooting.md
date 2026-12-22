@@ -2,8 +2,8 @@
 
 ## Package import fails
 
-Install into the Python environment you are using, and select the same notebook
-kernel. The package name on PyPI is `agent-harmony`; the import is `agent_harmony`.
+Install into the Python environment you are using. The package name on PyPI is
+`agent-harmony` and the import is `agent_harmony`.
 
 ## The native `_core` module is missing
 

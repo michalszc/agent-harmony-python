@@ -4,8 +4,8 @@ build-backend = "scikit_build_core.build"
 
 [project]
 name = "agent-harmony"
-version = "0.0.0"
-description = "Python bindings for the Agent-Harmony C++20 agent-based modeling library."
+version = "0.1.0"
+description = "A Python agent-based modeling framework powered by the Agent-Harmony C++20 engine."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0 AND MIT AND BSD-3-Clause"
@@ -16,7 +16,7 @@ authors = [
 ]
 keywords = ["abm", "agent-based-modeling", "multi-agent-systems", "simulation", "modeling"]
 classifiers = [
-    "Development Status :: 1 - Planning",
+    "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",
     "Programming Language :: Python :: 3",
@@ -37,14 +37,13 @@ Issues = "https://github.com/michalszc/agent-harmony-python/issues"
 Upstream = "https://github.com/Tosiekdev/Agent-Harmony"
 
 [dependency-groups]
-test = ["pytest>=8", "PyYAML>=6", "nbformat>=5.10,<6"]
+test = ["pytest>=8", "PyYAML>=6"]
 lint = ["ruff==0.14.6", "mypy>=1.10", "pre-commit>=3"]
 build = ["build>=1.2", "twine>=6", "cibuildwheel==4.3.4"]
 native = ["scikit-build-core>=1.1", "nanobind>=2.9", "ninja>=1.11"]
 docs = [
     "mkdocs>=1.6,<2", "mkdocs-material>=9.6,<10",
     "mkdocstrings[python]>=0.29,<1", "pymdown-extensions>=10,<12",
-    "nbformat>=5.10,<6",
 ]
 dev = [
     {include-group = "test"},
@@ -64,7 +63,7 @@ sdist.inclusion-mode = "explicit"
 sdist.include = [
     "/pyproject.toml", "/CMakeLists.txt", "/Makefile", "/README.md",
     "/CONTRIBUTING.md", "/LICENSE*", "/NOTICE", "/mkdocs.yml", "/.gitmodules",
-    "/src/**", "/cpp/**", "/scripts/**", "/tests/**", "/examples/**",
+    "/src/**", "/cpp/**", "/scripts/**", "/benchmarks/**", "/tests/**", "/examples/**",
     "/.github/**", "/documentation/**", "/assets/**", "/.pre-commit-config.yaml",
     "/external/README.md",
     "/external/agent-harmony/include/**",
@@ -73,6 +72,7 @@ sdist.include = [
     "/external/agent-harmony/LICENSE",
 ]
 sdist.exclude = [
+    "/experiments/**",
     "/.venv/**", "/build/**", "/dist/**", "/site/**", "/docs/**", "/wheelhouse/**",
     "**/__pycache__/**", "**/*.pyc", "**/.git", "**/.git/**",
 ]
@@ -89,7 +89,6 @@ select = ["E4", "E7", "E9", "F", "I", "UP", "B", "SIM", "RUF"]
 python_version = "3.12"
 strict = true
 warn_unreachable = true
-untyped_calls_exclude = ["nbformat"]
 
 [tool.pytest.ini_options]
 minversion = "8.0"
@@ -107,7 +106,7 @@ build-verbosity = 1
 [tool.cibuildwheel.linux]
 archs = ["x86_64"]
 manylinux-x86_64-image = "manylinux_2_28"
-before-all = "dnf install -y jq make git"
+before-all = "dnf install -y make git"
 
 [tool.cibuildwheel.macos]
 archs = ["native"]

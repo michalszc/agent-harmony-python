@@ -1,8 +1,8 @@
 # Contributing to Agent-Harmony Python
 
-Version 0.0.0 establishes packaging and development infrastructure. No simulation
-API is implemented. Before adding bindings or helper behavior, inspect the
-upstream headers and existing repository tooling for an implementation to reuse.
+Agent-Harmony Python exposes the native `Field` and `Schedule` to Python
+simulations. Before adding bindings, inspect the upstream headers and existing
+repository code for behavior to reuse.
 
 ## Source installation and binary compatibility
 
@@ -12,7 +12,7 @@ x86_64 and ARM64. Prebuilt wheels require no C++ compiler or Python runtime
 dependencies. To require a compatible wheel rather than fall back to compilation:
 
 ```bash
-python -m pip install --only-binary=:all: agent-harmony
+python -m pip install --only-binary=:all: "agent-harmony>=0.1.0"
 ```
 
 This command fails if a matching wheel is unavailable. Source builds require a
@@ -32,9 +32,9 @@ For editable contributor builds and checks, follow the environment setup below.
 
 ## Environment setup
 
-Use CPython 3.12–3.14, Git, a C++20 compiler, CMake 3.29+, GNU Make, and `jq`.
+Use CPython 3.12–3.14 (prefer 3.13 for development), Git, a C++20 compiler, CMake 3.29+, and GNU Make.
 On Linux, install Python development headers. Windows source development uses
-Visual Studio C++ tools and Git Bash; Make and jq must be on PATH. Supported
+Visual Studio C++ tools and Git Bash. Make must be on PATH. Supported
 end users installing wheels need neither the compiler nor these developer tools.
 
 Reuse the existing `.venv`. New contributors without one may create it with
@@ -64,22 +64,34 @@ an alternative environment to replace an existing contributor environment.
 
 ## Focused changes and commits
 
-1. Work on a feature branch; this initialization uses `feature/init`.
+1. Work on a feature branch based on `master`.
 2. Make one focused change, reusing existing methods where available.
 3. Validate it with relevant Make commands and fix failures before continuing.
 4. Review and commit using Conventional Commits, for example
    `build: add upstream header integration`.
 5. Continue to the next area only after the validated commit.
+6. Open a pull request against `master`. Keep benchmark inputs in the
+   repository so the workloads remain reproducible after a squash merge.
 
 ```bash
 make check
 make test TEST_PATH=tests/contracts/package
+make test TEST_PATH=tests/test_field.py
+make test TEST_PATH=tests/test_schedule.py
+make test TEST_PATH=tests/test_game_of_life.py
 make test PYTEST_ARGS="-k import"
 make ci-check CHECK=test
 ```
 
 `make check` runs Ruff lint/format checks, strict mypy, pytest, offline version
-validation, strict MkDocs, examples, notebook validation, and hook configuration.
+validation, strict MkDocs, and hook configuration. The test suite also exercises
+the README walkthrough, Game of Life and small benchmark workloads.
+
+Run `make benchmark` for the scheduler or choose a workload with
+`make benchmark BENCHMARK=field`. The [benchmark guide](benchmarks/)
+covers arguments, metrics and comparisons between revisions. CI checks
+correctness and Python code quality. Run full timings on an idle machine.
+
 Use `make format` and `make lint-fix` for corrections. Tests cover package
 imports, native loading, typed resources, archive rejection, validation failures,
 and release identity/retry behavior. Publication tests replace external commands
@@ -89,39 +101,35 @@ with controlled fakes; they never upload anything.
 
 | Directory | Purpose |
 | --- | --- |
-| `src/agent_harmony/` | Python interface, `_core.pyi`, and typed marker |
-| `cpp/bindings/` | nanobind extension sources and future bindings |
+| `src/agent_harmony/` | Python API and type stubs organized by feature |
+| `cpp/bindings/` | nanobind extension sources organized by feature |
 | `external/agent-harmony/` | Upstream Git submodule pinned to an exact commit |
+| `tests/test_*.py` | Field, scheduler, example and benchmark tests |
 | `tests/contracts/` | Installed-package and repository infrastructure tests |
 | `documentation/` | MkDocs sources, API templates, and release notes |
 | `docs/` | Generated documentation, ignored by Git |
-| `examples/` | Maintained Python scripts and notebook examples |
+| `examples/` | Maintained Python examples |
 | `assets/` | Project assets |
-| `scripts/` | Build verification, validation, and release helpers |
-| `.github/workflows/` | CI, CD, docs, notebooks, releases, and maintenance |
+| `scripts/` | Build verification, validation and release helpers |
+| `benchmarks/` | Maintained performance workloads and measurement guide |
+| `.github/workflows/` | CI, CD, docs, releases, and maintenance |
 
-The initial module includes an upstream header to verify integration and exposes
-only version metadata. Root CMake provides a header interface instead of invoking
-upstream's experimental SFML visualization target. Do not initialize nested SFML
-for this milestone. Future feature bindings must first inspect upstream types,
-ownership rules, and supported methods.
+The extension compiles against Agent-Harmony's core headers. The nested SFML
+submodule is only needed for upstream's experimental visualization target.
+Review upstream types, ownership rules, and supported methods before adding
+bindings.
 
 To update upstream deliberately, check out the reviewed commit inside the
 submodule, update `external/README.md`, preserve its notices, rebuild, and run
 checks. Commit the changed gitlink with the integration change. Keep parent
 repository sources separate from external dependency sources.
 
-## Documentation and notebooks
+## Documentation
 
-The existing documentation layout is retained. `make docs` builds
-`documentation/` into `docs/`; `make docs-serve` starts a local preview.
-Mkdocstrings is ready for future implemented APIs. Keep its compatible
-`pymdown-extensions<12` dependency constraint.
-
-`make notebooks-check` validates notebooks in `examples/`: JSON/schema, saved
-execution counts, stored errors, and version output without executing cells. The basic notebook
-contains only an import and version print. Update its saved version after a
-version change. Installation cells must remain unexecuted.
+Run `make docs` for a strict build from `documentation/` into `docs/` and
+`make docs-serve` for a preview. Mkdocstrings generates the Field and Schedule
+reference. Keep stubs, examples and reference pages synchronized. Preserve
+the compatible `pymdown-extensions<12` constraint.
 
 ## Distribution checks
 
@@ -140,37 +148,38 @@ sources fail the CMake configuration with initialization instructions.
 `check-install` installs the local wheel into a disposable environment outside
 the checkout with binary-only/no-index settings, then rebuilds and installs a
 wheel from the extracted sdist with dependency downloads disabled. It reuses
-approved build tools and does not replace the development `.venv`.
+approved build tools and does not replace the development `.venv`. Both installs
+run the README walkthrough. The source archive includes the benchmark scripts
+and their inputs. Wheels contain only the installed package and its metadata.
 
 `make clean` removes generated builds, distributions, docs, and caches while
-preserving source files, notebooks, `.venv`, and the upstream submodule. Reinstall
+preserving source files, `.venv`, and the upstream submodule. Reinstall
 the editable package after cleaning because its native build is removed.
 
 ## CI and releases
 
-The existing workflow sequence remains **CI → CD → Release**. Docs, notebooks,
-and stale maintenance retain their dedicated workflows.
+The workflow sequence is **CI → CD → Release**. Docs and stale maintenance
+have dedicated workflows.
 
 CI keeps `test` in the main quality matrix. Wheel jobs also run the **entire test
 suite** through `make test` for CPython 3.12, 3.13, and 3.14 on Linux x86_64,
 macOS Intel, macOS Apple Silicon, Windows x86_64, and native Windows ARM64.
 The Apple Silicon runner uses `macos-latest`; Intel uses `macos-26-intel`.
 Cibuildwheel creates and tests each interpreter's wheel in its own environment.
-Linux containers install jq, Make, and Git for the infrastructure tests. Windows
-jobs ensure Make and jq are available and use Git Bash for shell helpers.
+Linux containers install Make and Git for the infrastructure tests. Windows
+jobs ensure Make is available and use Git Bash for shell helpers.
 A separate source-distribution job verifies the sdist and clean installation.
 
 Markdown, README, contribution, license, and notice-only changes do not trigger
 CI. Code, build inputs, tests, dependency pins, and release automation do.
-Documentation and notebook changes use their own workflows. Mixed code/docs
+Documentation changes use their own workflow. Mixed code/docs
 changes still run CI. Ordinary PRs cannot publish packages or deploy Pages.
 
 For a publishing change:
 
 1. Update the version in `pyproject.toml` and rebuild the editable extension.
    CMake passes that version to `_core`; Python re-exports it.
-2. Add exactly one nonempty version section in
-   `documentation/release-notes.md` and update the notebook's saved output.
+2. Add exactly one nonempty version section in `documentation/release-notes.md`.
 3. Run the quality, archive, and installation checks.
 4. After a reviewed merge to `master`, successful push CI triggers CD for that
    exact commit. CD downloads that CI run's 15 tested wheels and sdist, checks
@@ -191,12 +200,6 @@ All manual commands remain available: `make publish-test`, `make publish`,
 `make ci-publish`, and `make release` perform external publication. Normal checks
 never invoke them except within isolated mocked tests.
 
-**Agent execution rule:** agents working on repository initialization must not
-run publication/release-creation commands, push changes, or trigger publishing
-workflows. They may inspect those commands and run mocked tests. Actual
-publication requires a separate, explicit user instruction. The commands remain
-available and automation remains enabled.
-
 `make release-metadata` only records `sha`, `name`, and `version`; it does not
 publish. `make release-select-commit` validates metadata and writes its SHA to
 `GITHUB_OUTPUT`. `RELEASE_METADATA`, `RELEASE_PROJECT`, and
@@ -211,8 +214,8 @@ Configure externally, when ready:
 - Actions token permissions for artifact reads and GitHub release writes.
 - The `no-activity` label used by unchanged stale maintenance automation.
 
-No credentials belong in the repository. The first workflow chain must be
-verified on GitHub after the workflow files reach the default branch. Local
+No credentials belong in the repository. Verify the workflow chain on
+GitHub after merging to the default branch. Local
 validation cannot establish the results on remote operating systems.
 
 If GitHub release creation fails after PyPI publication, rerun the failed Release

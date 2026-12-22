@@ -26,3 +26,31 @@ def test_package_is_typed() -> None:
     package = resources.files("agent_harmony")
     assert package.joinpath("py.typed").is_file()
     assert package.joinpath("_core.pyi").is_file()
+    assert package.joinpath("space", "field.pyi").is_file()
+    assert package.joinpath("schedule", "schedule.pyi").is_file()
+
+
+def test_sectional_imports_reexport_the_same_types() -> None:
+    from agent_harmony.schedule import (
+        BaseScheduleModel,
+        BaseScheduleTarget,
+        Schedule,
+        ScheduleModel,
+        ScheduleTarget,
+    )
+    from agent_harmony.space import Field
+    from agent_harmony.space.field import Field as SectionField
+
+    assert agent_harmony.Field is Field is SectionField is _core.Field
+    assert agent_harmony.Schedule is Schedule is _core.Schedule
+    assert agent_harmony.ScheduleModel is ScheduleModel
+    assert agent_harmony.ScheduleTarget is ScheduleTarget
+    assert agent_harmony.BaseScheduleModel is BaseScheduleModel
+    assert agent_harmony.BaseScheduleTarget is BaseScheduleTarget
+
+
+def test_release_metadata() -> None:
+    info = metadata.metadata("agent-harmony")
+    assert "Development Status :: 3 - Alpha" in info.get_all("Classifier", [])
+    assert "agent-based modeling framework" in info["Summary"]
+    assert not info.get_all("Requires-Dist")
