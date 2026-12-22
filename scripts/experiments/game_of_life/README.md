@@ -2,9 +2,14 @@
 
 Use a development checkout with Python 3.12+, the installed extension, a
 C++20 compiler and Git on macOS or Linux. Run from the repository root.
-A full Git history is needed for the original and index-only Python examples
-(`8a647d7` and `d1e400f`) and both engine versions in the submodule. The Python
-variants all use the same installed extension.
+The Python comparison works without repository history. The frozen
+[original](variants/original.py) and [index-only](variants/indexed.py) examples
+come from revisions `8a647d7` and `d1e400f`. Keep these snapshots unchanged.
+The script derives the mask-only variant from the original and loads the final
+example from the working tree. All four use the same installed extension.
+
+Rebuilding the native comparisons still requires the reference repository
+and both pinned engine revisions in the submodule.
 
 ```sh
 git clone https://github.com/Tosiekdev/ABM-frameworks-comparison.git build/callbacks/reference

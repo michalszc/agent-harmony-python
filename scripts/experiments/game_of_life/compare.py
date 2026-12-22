@@ -16,27 +16,16 @@ from build_cpp import CURRENT, NATIVE, OUT, PINNED, REFERENCE, ROOT
 sys.path.insert(0, str(ROOT / "scripts"))
 from benchmark_game_of_life import EXAMPLE, SIZES, sample
 
-BASELINE = "8a647d78fd93ce138ff940480fbb04ea7296515e"
-INDEXED = "d1e400f6403b990573c95e7aa1a336fe45503a8c"
+VARIANTS = Path(__file__).resolve().parent / "variants"
 METRICS = ("setup_ms", "register_ms", "execute_ms", "peak_mib")
 
 
 def python_variants(folder: Path) -> dict[str, Path]:
-    variants = {"python_final": EXAMPLE / "main.py"}
-    for name, revision in [("python_original", BASELINE), ("python_index", INDEXED)]:
-        path = folder / f"{name}.py"
-        path.write_bytes(
-            subprocess.check_output(
-                [
-                    "git",
-                    "-C",
-                    str(ROOT),
-                    "show",
-                    f"{revision}:examples/game_of_life/main.py",
-                ]
-            )
-        )
-        variants[name] = path
+    variants = {
+        "python_final": EXAMPLE / "main.py",
+        "python_original": VARIANTS / "original.py",
+        "python_index": VARIANTS / "indexed.py",
+    }
     baseline = variants["python_original"].read_text()
     expr = "cell.alive for row in self.cells for cell in row"
     if baseline.count(f"bytes({expr})") != 1:
