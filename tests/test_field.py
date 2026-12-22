@@ -1,6 +1,7 @@
 import gc
 import weakref
 from array import array
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 import pytest
@@ -303,3 +304,54 @@ def test_handles_survive_delayed_lookup_and_reinsertion(early_lookup: bool) -> N
     assert field.agent_by_id(2) is None
     assert field.agent_by_id(0) is None
     assert field.agent_by_id(2**64 - 1) is None
+
+
+@pytest.mark.parametrize("indexed", [False, True])
+def test_placement_batches_and_first_id_based_mutation(indexed: bool) -> None:
+    field: agent_harmony.Field[Agent] = agent_harmony.Field(4, 1)
+    first, second, third, fourth = (Agent(i) for i in range(4))
+    field.place(first, (0, 0))
+    if indexed:
+        assert field.agent_by_id(1) is first
+    field.apply_batch()
+    field.apply_batch(place=[second], place_at=rows((1, 0)))
+    with pytest.raises(ValueError):
+        field.apply_batch(place=[third, fourth], place_at=rows((2, 0), (2, 0)))
+    field.apply_batch(place=[third], place_at=rows((2, 0)))
+    assert field.id_of(third) == 3
+    with pytest.raises(KeyError):
+        field.apply_batch(remove=memoryview(array("Q", [2, 99])))
+    assert field.get((1, 0)) is second
+    field.apply_batch(
+        remove=memoryview(array("Q", [2])),
+        move=rows((3, 1, 0)),
+        place=[fourth],
+        place_at=rows((2, 0)),
+    )
+    assert field.get((1, 0)) is third
+    assert field.agent_by_id(2) is None
+    assert field.agent_by_id(3) is third
+    assert field.agent_by_id(4) is fourth
+
+
+def test_batch_reentrant_conversion_and_finalization() -> None:
+    field: agent_harmony.Field[Agent] = agent_harmony.Field(2, 1)
+    first = Agent(1)
+    field.place(first, (0, 0))
+    observed: list[tuple[Agent | None, Agent | None]] = []
+    weakref.finalize(
+        first, lambda: observed.append((field.agent_by_id(1), field.get((0, 0))))
+    )
+    del first
+
+    class Placements(list[Agent]):
+        def __iter__(self) -> Iterator[Agent]:
+            assert field.agent_by_id(1) is field.get((0, 0))
+            return super().__iter__()
+
+    second = Agent(2)
+    field.apply_batch(place=Placements([second]), place_at=rows((1, 0)))
+    assert field.agent_by_id(2) is second
+    field.apply_batch(remove=memoryview(array("Q", [1])), move=rows((2, 0, 0)))
+    gc.collect()
+    assert observed == [(None, second)]
