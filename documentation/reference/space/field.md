@@ -25,3 +25,12 @@ and placement-only batches keep an existing table synchronized.
 If first-lookup latency matters, call `agent_by_id()` with a known handle
 during setup. Simulations using only positions, neighbors or masks can
 leave the table unallocated.
+
+## Measuring initialization
+
+With the extension installed, run `python scripts/benchmark_field.py` and
+`python scripts/benchmark_field_memory.py` on macOS or Linux. Compare sparse
+and dense populations separately. Measure construction, placement and the
+first reverse lookup independently so deferred work remains visible.
+The [field benchmarks](https://github.com/michalszc/agent-harmony-python/tree/master/scripts/experiments/field)
+describe the workloads and historical results.

@@ -12,7 +12,7 @@ x86_64 and ARM64. Prebuilt wheels require no C++ compiler or Python runtime
 dependencies. To require a compatible wheel rather than fall back to compilation:
 
 ```bash
-python -m pip install --only-binary=:all: agent-harmony
+python -m pip install --only-binary=:all: "agent-harmony>=0.1.0"
 ```
 
 This command fails if a matching wheel is unavailable. Source builds require a
@@ -32,7 +32,7 @@ For editable contributor builds and checks, follow the environment setup below.
 
 ## Environment setup
 
-Use CPython 3.12–3.14, Git, a C++20 compiler, CMake 3.29+, and GNU Make.
+Use CPython 3.12–3.14 (prefer 3.13 for development), Git, a C++20 compiler, CMake 3.29+, and GNU Make.
 On Linux, install Python development headers. Windows source development uses
 Visual Studio C++ tools and Git Bash. Make must be on PATH. Supported
 end users installing wheels need neither the compiler nor these developer tools.
@@ -64,23 +64,31 @@ an alternative environment to replace an existing contributor environment.
 
 ## Focused changes and commits
 
-1. Work on a feature branch; this initialization uses `feature/init`.
+1. Work on a feature branch based on `master`.
 2. Make one focused change, reusing existing methods where available.
 3. Validate it with relevant Make commands and fix failures before continuing.
 4. Review and commit using Conventional Commits, for example
    `build: add upstream header integration`.
 5. Continue to the next area only after the validated commit.
+6. Open a pull request against `master`. Squash merging can discard individual
+   commits. Keep required benchmark inputs in the tree and use branch commit
+   IDs only for historical attribution.
 
 ```bash
 make check
 make test TEST_PATH=tests/contracts/package
+make test TEST_PATH=tests/test_field.py
+make test TEST_PATH=tests/test_schedule.py
+make test TEST_PATH=tests/test_game_of_life.py
 make test PYTEST_ARGS="-k import"
 make ci-check CHECK=test
 ```
 
 `make check` runs Ruff lint/format checks, strict mypy, pytest, offline version
 validation, strict MkDocs, and hook configuration. The test suite also exercises
-the Game of Life example.
+the README walkthrough, Game of Life and the history-free Python variants.
+See the [benchmark guide](scripts/experiments/) for performance comparisons.
+
 Use `make format` and `make lint-fix` for corrections. Tests cover package
 imports, native loading, typed resources, archive rejection, validation failures,
 and release identity/retry behavior. Publication tests replace external commands
@@ -93,12 +101,14 @@ with controlled fakes; they never upload anything.
 | `src/agent_harmony/` | Python API and type stubs organized by feature |
 | `cpp/bindings/` | nanobind extension sources organized by feature |
 | `external/agent-harmony/` | Upstream Git submodule pinned to an exact commit |
+| `tests/test_*.py` | Field, scheduler, example and benchmark tests |
 | `tests/contracts/` | Installed-package and repository infrastructure tests |
 | `documentation/` | MkDocs sources, API templates, and release notes |
 | `docs/` | Generated documentation, ignored by Git |
 | `examples/` | Maintained Python examples |
 | `assets/` | Project assets |
-| `scripts/` | Build verification, validation, and release helpers |
+| `scripts/` | Benchmarks, build verification, validation and release helpers |
+| `scripts/experiments/` | Comparison fixtures and isolated native prototypes |
 | `.github/workflows/` | CI, CD, docs, releases, and maintenance |
 
 The extension compiles against Agent-Harmony's core headers. The nested SFML
@@ -113,10 +123,10 @@ repository sources separate from external dependency sources.
 
 ## Documentation
 
-The existing documentation layout is retained. `make docs` builds
-`documentation/` into `docs/`; `make docs-serve` starts a local preview.
-Mkdocstrings is ready for future implemented APIs. Keep its compatible
-`pymdown-extensions<12` dependency constraint.
+Run `make docs` for a strict build from `documentation/` into `docs/` and
+`make docs-serve` for a preview. Mkdocstrings generates the Field and Schedule
+reference. Keep stubs, examples and reference pages synchronized. Preserve
+the compatible `pymdown-extensions<12` constraint.
 
 ## Distribution checks
 
@@ -185,11 +195,9 @@ All manual commands remain available: `make publish-test`, `make publish`,
 `make ci-publish`, and `make release` perform external publication. Normal checks
 never invoke them except within isolated mocked tests.
 
-**Agent execution rule:** agents working on repository initialization must not
-run publication/release-creation commands, push changes, or trigger publishing
-workflows. They may inspect those commands and run mocked tests. Actual
-publication requires a separate, explicit user instruction. The commands remain
-available and automation remains enabled.
+During release preparation, agents can inspect these commands and run mocked
+tests. Pushing changes, triggering publishing workflows, creating releases
+and publishing packages each require explicit user instructions.
 
 `make release-metadata` only records `sha`, `name`, and `version`; it does not
 publish. `make release-select-commit` validates metadata and writes its SHA to
@@ -205,8 +213,8 @@ Configure externally, when ready:
 - Actions token permissions for artifact reads and GitHub release writes.
 - The `no-activity` label used by unchanged stale maintenance automation.
 
-No credentials belong in the repository. The first workflow chain must be
-verified on GitHub after the workflow files reach the default branch. Local
+No credentials belong in the repository. Verify the workflow chain on
+GitHub after merging to the default branch. Local
 validation cannot establish the results on remote operating systems.
 
 If GitHub release creation fails after PyPI publication, rerun the failed Release

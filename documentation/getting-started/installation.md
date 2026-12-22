@@ -5,14 +5,14 @@
 After a release is available, use:
 
 ```bash
-python -m pip install --only-binary=:all: agent-harmony
+python -m pip install --only-binary=:all: "agent-harmony>=0.1.0"
 ```
 
 The distribution is named `agent-harmony`; import it as `agent_harmony`.
 Wheels require no compiler. Builds are configured for CPython 3.12–3.14 on Linux
 x86_64 with glibc 2.28+, macOS 11+ on Intel and Apple Silicon, and Windows x86_64
 and ARM64. Free-threaded Python, PyPy, 32-bit systems, and Alpine/musl wheels are
-outside this initial matrix. No release is published as part of initialization.
+outside this matrix. The simulation APIs require version 0.1.0 or later.
 
 ## Build from source
 

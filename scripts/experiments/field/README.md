@@ -26,8 +26,8 @@ and indexed peaks separately. The peak after turnover can be higher still.
 ## Example results
 
 Apple Silicon, macOS, CPython 3.12.11, release extension. The same worker
-ran against the original bindings at `ee403e7` and the optimized bindings
-at `5d119c0` in randomized pairs. The sparse cases used 15 pairs each
+compared eager indexing with lazy indexing and adaptive reservation
+in randomized pairs. The sparse cases used 15 pairs each
 and the dense case used seven. Times are medians in milliseconds.
 
 | Grid | Agents | Scalar before | Scalar after | Batch before | Batch after |

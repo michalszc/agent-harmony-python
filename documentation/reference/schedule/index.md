@@ -76,8 +76,9 @@ probes run separately after timing and sample up to 10,000 fresh targets.
 They do not measure native enqueue time. Use `--trace --trials 1` separately
 to inspect retained Python allocations. Tracing changes timing and RSS.
 
-The following medians compare `1e79cb9` with the separate-array layout
-selected for `88fea13` on macOS arm64 with CPython 3.12.11. Each row uses nine randomly ordered pairs of fresh processes
+These historical medians compare event blocks with inline slots against
+blocks with a separate slot array on macOS arm64 with CPython 3.12.11.
+Each row uses nine randomly ordered pairs of fresh processes
 with 100,000 registrations from `scripts/benchmark_schedule.py`. Times are
 milliseconds. The step-only and two-hook agents have simple slotted classes.
 
@@ -150,7 +151,7 @@ difference, not an allocation count.
 
 These local medians use seven shuffled rounds with fresh processes on
 macOS arm64, CPython 3.12.11, nanobind 3.1.0 and upstream 25c8661. The
-baseline is Python revision 146d6d2. Times are milliseconds for 100,000
+baseline predates the bound-method and block storage optimizations. Times are milliseconds for 100,000
 repeating targets with three callbacks.
 
 | Variant | Register | Execute | Destroy | Peak RSS (MiB) |

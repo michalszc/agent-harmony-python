@@ -1,6 +1,7 @@
 # Callback storage experiments
 
-The original pool comparison used the scheduler at `cae4be7`.
+The original pool comparison used inline optional slots. The historical
+revision `cae4be7` may be unavailable after a squash merge.
 The installed package keeps the optional slots. Each patch changes the
 pool implementation. The raw patch targets that earlier revision. The empty
 patch targets the current pool. The raw variant manages entry lifetimes in a
@@ -60,7 +61,7 @@ No production test is skipped or marked. Other failures stop the run.
 The compatible layout keeps 256 optional slots and separates their array
 from the list node and bitmap. On this host the array fits a 16 KiB
 allocation. The benefit varies by allocator. In nine randomized pairs
-against `1e79cb9`, mixed-interval execution took 38.73 ms versus 39.95 ms
+against the inline-slot baseline, mixed-interval execution took 38.73 ms versus 39.95 ms
 at baseline. The three compact callable experiments below use the updated
 layout as their control.
 
