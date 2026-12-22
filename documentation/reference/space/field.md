@@ -28,9 +28,9 @@ leave the table unallocated.
 
 ## Measuring initialization
 
-With the extension installed, run `python scripts/benchmark_field.py` and
-`python scripts/benchmark_field_memory.py` on macOS or Linux. Compare sparse
-and dense populations separately. Measure construction, placement and the
-first reverse lookup independently so deferred work remains visible.
-The [field benchmarks](https://github.com/michalszc/agent-harmony-python/tree/master/scripts/experiments/field)
-describe the workloads and historical results.
+From the repository root, run `make benchmark BENCHMARK=field` for
+timings and `make benchmark BENCHMARK=field_memory` on macOS or Linux
+for peak memory. Compare sparse and dense populations separately. Measure
+construction, placement and the first reverse lookup independently so
+deferred work remains visible. See the [benchmark guide](https://github.com/michalszc/agent-harmony-python/tree/master/benchmarks)
+for the workload definitions.

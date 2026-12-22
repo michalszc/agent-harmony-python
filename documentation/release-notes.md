@@ -14,7 +14,8 @@
   the optional base classes for default hooks. Both APIs include type stubs
   and generated reference documentation.
 - Run Game of Life with one scheduled agent per cell on five bundled boards.
-  The comparison scripts check final boards against native C++ models.
+- Measure scheduler, callback, field and Game of Life performance with
+  six benchmark scripts included in the source distribution.
 
 ### Performance
 

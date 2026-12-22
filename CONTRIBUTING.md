@@ -70,9 +70,8 @@ an alternative environment to replace an existing contributor environment.
 4. Review and commit using Conventional Commits, for example
    `build: add upstream header integration`.
 5. Continue to the next area only after the validated commit.
-6. Open a pull request against `master`. Squash merging can discard individual
-   commits. Keep required benchmark inputs in the tree and use branch commit
-   IDs only for historical attribution.
+6. Open a pull request against `master`. Keep benchmark inputs in the
+   repository so the workloads remain reproducible after a squash merge.
 
 ```bash
 make check
@@ -86,8 +85,12 @@ make ci-check CHECK=test
 
 `make check` runs Ruff lint/format checks, strict mypy, pytest, offline version
 validation, strict MkDocs, and hook configuration. The test suite also exercises
-the README walkthrough, Game of Life and the history-free Python variants.
-See the [benchmark guide](scripts/experiments/) for performance comparisons.
+the README walkthrough, Game of Life and small benchmark workloads.
+
+Run `make benchmark` for the scheduler or choose a workload with
+`make benchmark BENCHMARK=field`. The [benchmark guide](benchmarks/)
+covers arguments, metrics and comparisons between revisions. CI checks
+correctness and Python code quality. Run full timings on an idle machine.
 
 Use `make format` and `make lint-fix` for corrections. Tests cover package
 imports, native loading, typed resources, archive rejection, validation failures,
@@ -107,8 +110,8 @@ with controlled fakes; they never upload anything.
 | `docs/` | Generated documentation, ignored by Git |
 | `examples/` | Maintained Python examples |
 | `assets/` | Project assets |
-| `scripts/` | Benchmarks, build verification, validation and release helpers |
-| `scripts/experiments/` | Comparison fixtures and isolated native prototypes |
+| `scripts/` | Build verification, validation and release helpers |
+| `benchmarks/` | Maintained performance workloads and measurement guide |
 | `.github/workflows/` | CI, CD, docs, releases, and maintenance |
 
 The extension compiles against Agent-Harmony's core headers. The nested SFML
@@ -146,8 +149,8 @@ sources fail the CMake configuration with initialization instructions.
 the checkout with binary-only/no-index settings, then rebuilds and installs a
 wheel from the extracted sdist with dependency downloads disabled. It reuses
 approved build tools and does not replace the development `.venv`. Both installs
-run the README example and, on Unix, verify all four Python Game of Life
-variants from the extracted archive without repository history.
+run the README walkthrough. The source archive includes the benchmark scripts
+and their inputs. Wheels contain only the installed package and its metadata.
 
 `make clean` removes generated builds, distributions, docs, and caches while
 preserving source files, `.venv`, and the upstream submodule. Reinstall
@@ -196,10 +199,6 @@ attempt to republish it.
 All manual commands remain available: `make publish-test`, `make publish`,
 `make ci-publish`, and `make release` perform external publication. Normal checks
 never invoke them except within isolated mocked tests.
-
-During release preparation, agents can inspect these commands and run mocked
-tests. Pushing changes, triggering publishing workflows, creating releases
-and publishing packages each require explicit user instructions.
 
 `make release-metadata` only records `sha`, `name`, and `version`; it does not
 publish. `make release-select-commit` validates metadata and writes its SHA to

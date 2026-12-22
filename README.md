@@ -82,9 +82,8 @@ same model using the optional base classes.
 ## Examples
 
 Run [Game of Life](examples/game_of_life/) with one scheduled agent per
-cell. The [comparison guide](scripts/experiments/game_of_life/) explains
-how to measure setup, registration, execution time and peak memory against
-native C++ models.
+cell. The [benchmark guide](benchmarks/) shows how to measure setup,
+registration, execution time and peak memory for the installed package.
 
 ## Contributing
 

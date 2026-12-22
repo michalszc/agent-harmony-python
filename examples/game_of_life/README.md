@@ -56,7 +56,7 @@ on the same generation.
 On macOS or Linux, run the benchmark from the repository root.
 
 ```sh
-.venv/bin/python scripts/benchmark_game_of_life.py --size 500 --epochs 10
+make benchmark BENCHMARK=game_of_life BENCHMARK_ARGS="--size 500 --epochs 10"
 ```
 
 The script reports medians from seven fresh processes. Setup includes reading
@@ -64,14 +64,6 @@ the board, creating the cells and filling the field. The script replays field
 placement and epoch preparation separately after timing the simulation.
 These diagnostics overlap with work already included in setup and execution.
 
-The Python comparison uses frozen example sources with the installed
-extension. Changes to the extension can affect every variant. Rebuilding the
-native controls requires the external repositories in the comparison guide.
-
-In a historical run on macOS arm64 with CPython 3.12.11, cached indexing and the list comprehension
-reduced execution for this case from 328 to 252 ms. Peak process memory rose
-from 185 to 194 MiB. The extra space includes a cached integer per cell and
-the temporary list. Keeping a second, flat list of cell references did not
-improve execution in the mask comparison, so the example keeps just the
-original rows. See the [native comparison](../../scripts/experiments/game_of_life/README.md)
-for the full methodology and results.
+When comparing revisions, use the same starting board and epoch count.
+Check that the final board hashes agree before comparing times. See the
+[benchmark guide](../../benchmarks/) for the full measurement procedure.
