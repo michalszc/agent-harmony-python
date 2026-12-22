@@ -1,0 +1,164 @@
+"""Black-box ordering and ownership checks shared by all scheduler builds."""
+
+import gc
+import random
+import sys
+import weakref
+from collections.abc import Callable
+from functools import wraps
+from types import FrameType
+
+import pytest
+
+from agent_harmony import Schedule
+
+
+class State:
+    def __init__(self) -> None:
+        self.trace: list[str] = []
+        self.queue = Schedule(self)
+
+    def should_end(self, epoch: int) -> bool:
+        return epoch >= 10
+
+
+@pytest.mark.parametrize("seed", [1, 2026, 73])
+def test_order_against_stable_reference(seed: int) -> None:
+    rng = random.Random(seed)
+    state = State()
+    pending: list[tuple[int, int, int, int]] = []
+
+    class Target:
+        def __init__(self, number: int) -> None:
+            self.number = number
+
+        def step(self, model: State) -> None:
+            model.trace.append(f"s{self.number}")
+
+        def advance(self, model: State) -> None:
+            model.trace.append(f"a{self.number}")
+
+        def is_active(self) -> bool:
+            state.trace.append(f"r{self.number}")
+            return self.number % 3 != 0
+
+    expected: list[str] = []
+    for i in range(8300):
+        t, order, interval = rng.randint(1, 5), rng.randrange(4), rng.randrange(4)
+        pending.append((t, order, i, interval))
+        if interval:
+            state.queue.schedule_repeating(Target(i), t, order=order, interval=interval)
+        else:
+            state.queue.schedule_once(Target(i), t, order=order)
+    for epoch in range(1, 11):
+        due = sorted((x for x in pending if x[0] == epoch), key=lambda x: x[1])
+        for prefix in ("s", "a"):
+            expected.extend(f"{prefix}{i}" for _, _, i, _ in due)
+        for _, order, i, interval in due:
+            if interval:
+                expected.append(f"r{i}")
+                if i % 3:
+                    pending.append((epoch + interval, order, i, interval))
+        state.queue.step()
+        assert state.queue.epoch == epoch
+        assert state.trace == expected
+
+
+def test_descriptor_retains_bound_method_and_foreign_self() -> None:
+    state = State()
+
+    class Receiver:
+        def run(self, model: State) -> None:
+            assert self is receiver
+            model.trace.append("called")
+
+    receiver = Receiver()
+
+    class Agent:
+        @property
+        def step(self) -> Callable[[State], None]:
+            method = receiver.run
+            self.ref = weakref.ref(method)
+            return method
+
+    agent = Agent()
+    state.queue.schedule_once(agent, 1)
+    gc.collect()
+    assert agent.ref() is not None
+    state.queue.step()
+    gc.collect()
+    assert state.trace == ["called"]
+    assert agent.ref() is None
+
+
+def test_mixed_callable_types_and_tracing() -> None:
+    state = State()
+
+    def record(model: State) -> None:
+        model.trace.append("static")
+
+    class Static:
+        step = staticmethod(record)
+
+    class Class:
+        @classmethod
+        def step(cls, model: State) -> None:
+            model.trace.append(cls.__name__)
+
+    class Decorated:
+        @wraps(record)
+        def step(self, model: State) -> None:
+            record(model)
+
+    seen: list[str] = []
+
+    def profile(frame: FrameType, event: str, arg: object) -> None:
+        if frame.f_code is record.__code__ and event in ("call", "return"):
+            seen.append(event)
+
+    state.queue.schedule_once(Static(), 1)
+    state.queue.schedule_once(Class(), 1)
+    state.queue.schedule_once(Decorated(), 1)  # type: ignore[arg-type]
+    previous = sys.getprofile()
+    try:
+        sys.setprofile(profile)
+        state.queue.step()
+    finally:
+        sys.setprofile(previous)
+    assert seen == ["call", "return"] * 2
+    assert state.trace == ["static", "Class", "static"]
+
+
+@pytest.mark.parametrize("phase", ["before", "step", "advance", "active", "after"])
+def test_error_stops_at_failing_phase(phase: str) -> None:
+    def visit(name: str) -> None:
+        state.trace.append(name)
+        if name == phase:
+            raise ValueError(name)
+
+    class Hooks(State):
+        def before_step(self) -> None:
+            visit("before")
+
+        def after_step(self) -> None:
+            visit("after")
+
+    class Agent:
+        def step(self, model: State) -> None:
+            visit("step")
+
+        def advance(self, model: State) -> None:
+            visit("advance")
+
+        def is_active(self) -> bool:
+            visit("active")
+            return True
+
+    state = Hooks()
+    state.queue.schedule_repeating(Agent(), 1)
+    with pytest.raises(ValueError, match=phase):
+        state.queue.execute()
+    phases = ["before", "step", "advance", "active", "after"]
+    assert state.trace == phases[: phases.index(phase) + 1]
+    with pytest.raises(RuntimeError, match="closed"):
+        state.queue.step()

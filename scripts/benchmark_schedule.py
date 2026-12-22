@@ -31,6 +31,13 @@ class Empty:
         pass
 
 
+class Two(Empty):
+    __slots__ = ()
+
+    def advance(self, model: State) -> None:
+        pass
+
+
 class Full(BaseScheduleTarget[State]):
     __slots__ = ()
 
@@ -64,7 +71,14 @@ def measure(case: str, size: int) -> tuple[float, float, str]:
         state = State(size if case == "sparse" else 10)
         queue = state.schedule
         factory = Full if case == "full" else Retiring if case == "churn" else Empty
-        agents = [factory() for _ in range(size)]
+        if case == "two":
+            agents: list[Empty | Full | Retiring] = [Two() for _ in range(size)]
+        elif case == "heterogeneous":
+            agents = [Empty() if i % 2 else Full() for i in range(size)]
+        elif case == "duplicate":
+            agents = [Full()] * size
+        else:
+            agents = [factory() for _ in range(size)]
         gc.collect()
         start = perf_counter_ns()
         if case == "sparse":
@@ -90,6 +104,9 @@ def main() -> None:
     print("case,size,registration_ms,execution_ms,epoch_or_digest")
     for case, sizes in [
         ("empty", (1000, 10000, 100000, 250000)),
+        ("two", (1000, 10000, 100000, 250000)),
+        ("duplicate", (100000,)),
+        ("heterogeneous", (100000,)),
         ("full", (1000, 10000, 100000, 250000)),
         ("mixed", (100000,)),
         ("churn", (100000,)),
