@@ -34,3 +34,40 @@ The [initial states](initial_states/) include `10.txt`, `50.txt`, `100.txt`,
 `250.txt`, and `500.txt`. The filename gives the board's width and height.
 The boards come from the [upstream scenarios](https://github.com/Tosiekdev/ABM-frameworks-comparison/tree/70830a60dc1cd6235ec0bbf7394f2e1216f3860e/game_of_life/test_scenarios)
 and retain their [MIT license](initial_states/LICENSE).
+
+## How each cell reads its neighbor count
+
+The field stores a cell at `(x, y)`, and the count snapshot uses `[y, x]`.
+Because cells never move, the model computes `y * width + x` once when it
+places each cell. For example, position `(3, 2)` on a board of width 10
+has index 23. A moving agent would need to update its index on every move.
+
+At the start of each epoch the model builds a temporary list of live flags
+in row-major order. Converting that list to bytes produces a one-byte mask
+entry per cell. The native field counts neighbors for the whole grid once.
+The model casts the two-dimensional snapshot through a byte view to a flat
+view of unsigned 64-bit counts. Both views share the same buffer.
+Each cell reads its count at the cached index and writes only `next_alive`
+during `step`. Waiting until `advance` to update `alive` keeps every cell
+on the same generation.
+
+## Measuring the example
+
+On macOS or Linux, run the benchmark from the repository root.
+
+```sh
+.venv/bin/python scripts/benchmark_game_of_life.py --size 500 --epochs 10
+```
+
+The script reports medians from seven fresh processes. Setup includes reading
+the board, creating the cells and filling the field. The script replays field
+placement and epoch preparation separately after timing the simulation.
+These diagnostics overlap with work already included in setup and execution.
+
+On macOS arm64 with CPython 3.12.11, cached indexing and the list comprehension
+reduced execution for this case from 328 to 252 ms. Peak process memory rose
+from 185 to 194 MiB. The extra space includes a cached integer per cell and
+the temporary list. Keeping a second, flat list of cell references did not
+improve execution in the mask comparison, so the example keeps just the
+original rows. See the [native comparison](../../scripts/experiments/game_of_life/README.md)
+for the full methodology and results.

@@ -54,3 +54,34 @@ version. To repeat a single case omit `--sweep` and set `--size` and `--epochs`.
   time and the number of cells times the number of epochs.
 - `relative_to_cpp_original` divides the median execution time by the original
   native model's median for the same input. A value of 1.2 means 20% longer.
+
+## Local results
+
+Median execution milliseconds for ten epochs, using macOS 27.2.1 arm64,
+CPython 3.12.11, Apple Clang 21 with `-O3 -DNDEBUG`, and the Python extension
+built against engine 25c8661. Every Python variant schedules one agent per
+cell. Each of the 13 scenarios produced one matching final board hash across
+all eight variants and seven repetitions.
+
+| Model | 100 × 100 | 250 × 250 | 500 × 500 |
+| --- | ---: | ---: | ---: |
+| Python original | 12.67 | 80.11 | 328.36 |
+| Python flat index only | 10.60 | 67.34 | 271.20 |
+| Python list mask only | 11.92 | 74.98 | 309.84 |
+| Python combined | 10.00 | 61.79 | 251.53 |
+| C++ original model and original engine | 6.53 | 46.41 | 205.90 |
+| C++ original model and current engine | 10.69 | 67.29 | 271.27 |
+| C++ reserved neighbor vector | 4.19 | 26.07 | 106.47 |
+| C++ dense bulk control | 0.89 | 5.46 | 23.41 |
+
+On the largest board, ten epochs took 23% less execution time in Python.
+Including setup and registration, the median fell from 524 to 462 ms.
+The original C++ model and engine took 209 ms including setup. The original
+model gathers neighbors separately for each cell, whereas the Python example
+counts them in bulk. The specialized C++ bulk control reuses dense byte arrays.
+These models measure different data access costs as well as dispatch overhead.
+
+For 100 epochs on the same board, Python executed 25 million updates in
+2.42 seconds, about 10.3 million per second. The earlier Python example took
+3.18 seconds, the original C++ model took 2.08 seconds, and the dense C++
+control took 0.22 seconds. The gap depends on both model and engine choice.
