@@ -1,5 +1,6 @@
 """Run differential tests and compare dispatch strategies in isolated processes."""
 
+import argparse
 import random
 import subprocess
 import sys
@@ -45,6 +46,20 @@ def worker(mode: str, task: str, packages: str) -> None:
             )
         )
     benchmark = import_module("benchmark_schedule")
+    if task == "sweep":
+        for size in (1, 8, 32, 128, 512, 2048, 8192, 32768, 100000, 250000):
+            for case in (
+                "empty",
+                "two",
+                "full",
+                "heterogeneous",
+                "mixed",
+                "churn",
+                "sparse",
+            ):
+                _, elapsed, digest = benchmark.measure(case, size)
+                print(case, size, elapsed, digest)
+        return
     for case, size in [
         ("empty", 10000),
         ("two", 10000),
@@ -53,7 +68,7 @@ def worker(mode: str, task: str, packages: str) -> None:
         ("life", 100),
     ]:
         _, elapsed, digest = benchmark.measure(case, size)
-        print(case, elapsed, digest)
+        print(case, size, elapsed, digest)
 
 
 def run(mode: str, task: str) -> str:
@@ -66,21 +81,27 @@ def run(mode: str, task: str) -> str:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--sweep", action="store_true", help="compare ten population sizes"
+    )
+    task = "sweep" if parser.parse_args().sweep else "measure"
     for mode in executor.MODES:
         print(mode, run(mode, "test"), file=sys.stderr)
-    results: dict[tuple[str, str], list[float]] = {}
-    checks: dict[str, str] = {}
+    results: dict[tuple[str, int, str], list[float]] = {}
+    checks: dict[tuple[str, int], str] = {}
     rng = random.Random(44)
     for _ in range(7):
         for mode in rng.sample(executor.MODES, len(executor.MODES)):
-            for line in run(mode, "measure").splitlines():
-                case, value, digest = line.split()
-                if checks.setdefault(case, digest) != digest:
+            for line in run(mode, task).splitlines():
+                case, size, value, digest = line.split()
+                key = (case, int(size))
+                if checks.setdefault(key, digest) != digest:
                     raise RuntimeError(f"Result mismatch for {case} in {mode}")
-                results.setdefault((case, mode), []).append(float(value))
-    print("case,mode,execution_ms")
-    for (case, mode), values in sorted(results.items()):
-        print(case, mode, round(median(values), 3), sep=",")
+                results.setdefault((*key, mode), []).append(float(value))
+    print("case,size,mode,median_ms,min_ms,max_ms")
+    for (case, count, mode), values in sorted(results.items()):
+        print(case, count, mode, median(values), min(values), max(values), sep=",")
 
 
 if __name__ == "__main__":
