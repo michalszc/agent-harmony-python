@@ -7,19 +7,32 @@ import tarfile
 import tomllib
 import zipfile
 from email.parser import BytesParser
+from email.policy import default
 from pathlib import Path
+
+with (Path(__file__).resolve().parents[1] / "pyproject.toml").open("rb") as stream:
+    PROJECT = tomllib.load(stream)["project"]
 
 LICENSES = {"LICENSE", "LICENSE-UPSTREAM", "LICENSE-NANOBIND", "NOTICE"}
 
 
 def check_metadata(data: bytes, name: str, version: str) -> None:
-    metadata = BytesParser().parsebytes(data)
+    metadata = BytesParser(policy=default).parsebytes(data)
     if metadata["Name"] != name or metadata["Version"] != version:
         raise ValueError("Distribution identity does not match pyproject.toml")
     if metadata.get_all("Requires-Dist"):
-        raise ValueError("The infrastructure package must have no runtime dependencies")
+        raise ValueError("The package must have no runtime dependencies")
     if set(metadata.get_all("License-File", [])) != LICENSES:
         raise ValueError("Distribution license metadata is incomplete")
+    for field, key in (
+        ("Summary", "description"),
+        ("Requires-Python", "requires-python"),
+        ("License-Expression", "license"),
+    ):
+        if metadata[field] != PROJECT[key]:
+            raise ValueError(f"{field} does not match pyproject.toml")
+    if sorted(metadata.get_all("Classifier", [])) != sorted(PROJECT["classifiers"]):
+        raise ValueError("Classifier list does not match pyproject.toml")
 
 
 def check_wheel(path: Path, name: str, version: str) -> None:
@@ -90,15 +103,13 @@ def main() -> None:
     parser.add_argument("--dist", type=Path, default=Path("dist"))
     parser.add_argument("--require-wheels", type=int, default=1)
     args = parser.parse_args()
-    with Path("pyproject.toml").open("rb") as stream:
-        project = tomllib.load(stream)["project"]
     wheels = sorted(args.dist.glob("*.whl"))
     sdists = sorted(args.dist.glob("*.tar.gz"))
     if len(sdists) != 1 or len(wheels) != args.require_wheels:
         raise ValueError("Unexpected number of distribution artifacts")
     for path in wheels:
-        check_wheel(path, project["name"], project["version"])
-    check_sdist(sdists[0], project["name"], project["version"])
+        check_wheel(path, PROJECT["name"], PROJECT["version"])
+    check_sdist(sdists[0], PROJECT["name"], PROJECT["version"])
     print(f"Validated {len(wheels)} wheel(s) and one sdist")
 
 

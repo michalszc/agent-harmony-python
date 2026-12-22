@@ -5,7 +5,7 @@ build-backend = "scikit_build_core.build"
 [project]
 name = "agent-harmony"
 version = "0.1.0"
-description = "Python bindings for the Agent-Harmony C++20 agent-based modeling library."
+description = "A Python agent-based modeling framework powered by the Agent-Harmony C++20 engine."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0 AND MIT AND BSD-3-Clause"
@@ -16,7 +16,7 @@ authors = [
 ]
 keywords = ["abm", "agent-based-modeling", "multi-agent-systems", "simulation", "modeling"]
 classifiers = [
-    "Development Status :: 1 - Planning",
+    "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",
     "Programming Language :: Python :: 3",

@@ -47,3 +47,10 @@ def test_sectional_imports_reexport_the_same_types() -> None:
     assert agent_harmony.ScheduleTarget is ScheduleTarget
     assert agent_harmony.BaseScheduleModel is BaseScheduleModel
     assert agent_harmony.BaseScheduleTarget is BaseScheduleTarget
+
+
+def test_release_metadata() -> None:
+    info = metadata.metadata("agent-harmony")
+    assert "Development Status :: 3 - Alpha" in info.get_all("Classifier", [])
+    assert "agent-based modeling framework" in info["Summary"]
+    assert not info.get_all("Requires-Dist")

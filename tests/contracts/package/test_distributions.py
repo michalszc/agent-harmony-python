@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import zipfile
+from email.message import Message
 from importlib import util
+from importlib.metadata import metadata
 from pathlib import Path
 
 import pytest
@@ -45,3 +47,26 @@ def test_rejects_wheel_without_metadata(tmp_path: Path) -> None:
         archive.writestr("agent_harmony/__init__.py", "")
     with pytest.raises(ValueError, match="metadata"):
         CHECK.check_wheel(wheel, "agent-harmony", "0.0.0")
+
+
+@pytest.mark.parametrize(
+    "field", ["Summary", "Requires-Python", "License-Expression", "Classifier"]
+)
+def test_rejects_stale_metadata(field: str) -> None:
+    installed = metadata("agent-harmony")
+    info = Message()
+    for key in (
+        "Name",
+        "Version",
+        "Summary",
+        "Requires-Python",
+        "License-Expression",
+        "Classifier",
+        "License-File",
+    ):
+        for value in installed.get_all(key, []):
+            info[key] = value
+    del info[field]
+    info[field] = "stale"
+    with pytest.raises(ValueError, match=field):
+        CHECK.check_metadata(info.as_bytes(), info["Name"], info["Version"])
