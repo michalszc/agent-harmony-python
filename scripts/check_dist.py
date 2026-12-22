@@ -104,7 +104,12 @@ def check_sdist(path: Path, name: str, version: str) -> None:
                 f"examples/game_of_life/initial_states/{size}.txt"
                 for size in (10, 50, 100, 250, 500)
             ),
-            "scripts/benchmark_game_of_life.py",
+            "benchmarks/callback_storage.py",
+            "benchmarks/field.py",
+            "benchmarks/field_memory.py",
+            "benchmarks/game_of_life.py",
+            "benchmarks/schedule.py",
+            "benchmarks/schedule_memory.py",
             "CMakeLists.txt",
             "PKG-INFO",
             "cpp/bindings/CMakeLists.txt",

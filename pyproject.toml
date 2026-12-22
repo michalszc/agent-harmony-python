@@ -63,7 +63,7 @@ sdist.inclusion-mode = "explicit"
 sdist.include = [
     "/pyproject.toml", "/CMakeLists.txt", "/Makefile", "/README.md",
     "/CONTRIBUTING.md", "/LICENSE*", "/NOTICE", "/mkdocs.yml", "/.gitmodules",
-    "/src/**", "/cpp/**", "/scripts/**", "/tests/**", "/examples/**",
+    "/src/**", "/cpp/**", "/scripts/**", "/benchmarks/**", "/tests/**", "/examples/**",
     "/.github/**", "/documentation/**", "/assets/**", "/.pre-commit-config.yaml",
     "/external/README.md",
     "/external/agent-harmony/include/**",

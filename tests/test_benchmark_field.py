@@ -9,7 +9,7 @@ import pytest
 @pytest.mark.parametrize("mode", ["scalar", "batch"])
 @pytest.mark.parametrize("count", [0, 7, 16])
 def test_field_worker(mode: str, count: int) -> None:
-    script = Path(__file__).parents[1] / "scripts" / "benchmark_field.py"
+    script = Path(__file__).parents[1] / "benchmarks" / "field.py"
     result = json.loads(
         subprocess.check_output(
             [sys.executable, str(script), "--worker", mode, "4", str(count)]

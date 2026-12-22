@@ -24,7 +24,7 @@ import pytest
     ],
 )
 def test_callback_worker(case: str) -> None:
-    script = Path(__file__).parents[1] / "scripts" / "benchmark_callback_storage.py"
+    script = Path(__file__).parents[1] / "benchmarks" / "callback_storage.py"
     row = json.loads(
         subprocess.check_output(
             [sys.executable, str(script), "--worker", case, "--size", "17"]

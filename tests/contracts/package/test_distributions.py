@@ -86,6 +86,9 @@ def test_sdist_requires_game_of_life(tmp_path: Path) -> None:
         CHECK.check_sdist(path, "agent-harmony", "0.1.0")
     for required in ("initial_states/LICENSE", "examples/game_of_life/main.py"):
         assert required in str(error.value)
+    for script in (Path(__file__).parents[3] / "benchmarks").glob("*.py"):
+        assert f"benchmarks/{script.name}" in str(error.value)
+    assert "benchmarks/game_of_life.py" in str(error.value)
 
 
 def test_sdist_rejects_experiments(tmp_path: Path) -> None:

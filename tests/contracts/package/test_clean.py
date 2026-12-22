@@ -16,6 +16,7 @@ def test_clean_preserves_sources_and_environment(tmp_path: Path) -> None:
         ".venv/marker",
         ".git/marker",
         "experiments/local.py",
+        "benchmarks/field.py",
         "documentation/index.md",
         "examples/game_of_life/main.py",
         "examples/game_of_life/initial_states/10.txt",
@@ -25,6 +26,7 @@ def test_clean_preserves_sources_and_environment(tmp_path: Path) -> None:
     ]
     generated = [
         "build/library.so",
+        "benchmarks/__pycache__/field.pyc",
         "dist/package.whl",
         "docs/index.html",
         ".pytest_cache/marker",

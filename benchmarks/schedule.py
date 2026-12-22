@@ -10,7 +10,8 @@ from time import perf_counter_ns
 
 from agent_harmony import BaseScheduleTarget, Schedule
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 example = import_module("examples.game_of_life.main")
 
 
@@ -58,7 +59,7 @@ class Retiring:
 
 def measure(case: str, size: int) -> tuple[float, float, str]:
     if case == "life":
-        path = Path(f"examples/game_of_life/initial_states/{size}.txt")
+        path = ROOT / f"examples/game_of_life/initial_states/{size}.txt"
         life = example.Life(path.read_text(encoding="ascii").splitlines(), 10)
         gc.collect()
         start = perf_counter_ns()

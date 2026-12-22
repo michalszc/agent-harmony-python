@@ -34,7 +34,13 @@ def clean(root: Path) -> None:
         "publish_output.txt",
     ):
         remove(root / name)
-    for source in (root / "src", root / "tests", root / "scripts", root / "examples"):
+    for source in (
+        root / "src",
+        root / "tests",
+        root / "scripts",
+        root / "examples",
+        root / "benchmarks",
+    ):
         if source.is_dir():
             for cache in source.rglob("__pycache__"):
                 remove(cache)

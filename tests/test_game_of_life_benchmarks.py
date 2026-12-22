@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @pytest.mark.skipif(sys.platform == "win32", reason="RSS measurements require resource")
 def test_benchmark_without_git(tmp_path: Path) -> None:
-    script = Path("scripts/benchmark_game_of_life.py")
+    script = Path("benchmarks/game_of_life.py")
     (tmp_path / script.parent).mkdir()
     shutil.copy(ROOT / script, tmp_path / script)
     example = Path("examples/game_of_life")

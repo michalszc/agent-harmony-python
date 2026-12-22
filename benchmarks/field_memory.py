@@ -2,7 +2,7 @@
 
 import sys
 
-from benchmark_field import MEMORY, main
+from field import MEMORY, main
 
 if __name__ == "__main__":
     if sys.platform == "win32":
