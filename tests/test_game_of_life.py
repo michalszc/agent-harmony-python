@@ -163,3 +163,22 @@ def test_bundled_first_epoch(life: ModuleType, size: int) -> None:
     model = life.Life(rows, 1)
     life.schedule_life(model).execute()
     assert model.rows() == reference_step(rows)
+
+
+@pytest.mark.parametrize("size", [1, 2, 5, 16, 50])
+def test_flat_snapshot_tracks_current_board(life: ModuleType, size: int) -> None:
+    model = life.Life(random_board(size), 2)
+    model.before_step()
+    previous = model.flat_counts
+    model.cells[0][0].alive = not model.cells[0][0].alive
+    model.before_step()
+    assert model.flat_counts.obj is model.neighbor_counts.obj
+    assert model.flat_counts.obj is not previous.obj
+    assert model.flat_counts.shape == (size * size,)
+    for y, row in enumerate(model.cells):
+        for x, cell in enumerate(row):
+            assert cell.position == (x, y)
+            assert cell.index == y * size + x
+            assert model.flat_counts[cell.index] == model.neighbor_counts[y, x]
+    if size > 1:
+        assert model.flat_counts[1] != previous[1]

@@ -9,6 +9,7 @@ from agent_harmony import Field, Schedule, ScheduleModel, ScheduleTarget
 
 class Life(ScheduleModel):
     neighbor_counts: memoryview
+    flat_counts: memoryview
 
     def __init__(self, rows: Sequence[str], epochs: int) -> None:
         size = len(rows)
@@ -20,6 +21,9 @@ class Life(ScheduleModel):
         ]
         for row in self.cells:
             for cell in row:
+                # Cells never move, so their row-major offsets stay valid.
+                x, y = cell.position
+                cell.index = y * size + x
                 self.field.place(cell, cell.position)
 
     def should_end(self, epoch: int) -> bool:
@@ -29,6 +33,8 @@ class Life(ScheduleModel):
         alive = bytes(cell.alive for row in self.cells for cell in row)
         mask = memoryview(alive).cast("B", (self.field.height, self.field.width))
         self.neighbor_counts = self.field.neighbor_counts(mask=mask)
+        # Reshape the same unsigned 64-bit counts without copying them.
+        self.flat_counts = self.neighbor_counts.cast("B").cast("Q")
 
     def rows(self) -> tuple[str, ...]:
         return tuple(
@@ -37,7 +43,8 @@ class Life(ScheduleModel):
 
 
 class Cell(ScheduleTarget[Life]):
-    __slots__ = ("alive", "next_alive", "position")
+    __slots__ = ("alive", "index", "next_alive", "position")
+    index: int
 
     def __init__(self, position: tuple[int, int], alive: bool) -> None:
         self.position = position
@@ -45,8 +52,7 @@ class Cell(ScheduleTarget[Life]):
         self.next_alive = alive
 
     def step(self, model: Life) -> None:
-        x, y = self.position
-        live_neighbors = model.neighbor_counts[y, x]
+        live_neighbors = model.flat_counts[self.index]
         self.next_alive = live_neighbors == 3 or (self.alive and live_neighbors == 2)
 
     def advance(self, model: Life) -> None:
