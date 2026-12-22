@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import subprocess
 import sys
 import tarfile
@@ -29,6 +30,26 @@ assert Schedule is agent_harmony.Schedule is _core.Schedule
 assert 'site-packages' in _core.__file__
 print('Installed native package:', agent_harmony.__version__)
 """
+
+
+def check_installed(python: Path, project: Path, environment: dict[str, str]) -> None:
+    readme = (project / "README.md").read_text(encoding="utf-8")
+    (example,) = re.findall(r"```python\n(.*?)\n```", readme, re.DOTALL)
+    command = [str(python), "-I"]
+    subprocess.run([*command, "-c", SMOKE], cwd=project, env=environment, check=True)
+    output = subprocess.check_output(
+        [*command, "-c", example], cwd=project, env=environment, text=True
+    )
+    if output.strip() != "(2, 0)":
+        raise ValueError(f"Unexpected README output: {output!r}")
+    if sys.platform != "win32":
+        # The comparison reports peak RSS via the Unix resource module.
+        subprocess.run(
+            [*command, "scripts/experiments/game_of_life/verify.py"],
+            cwd=project,
+            env=environment,
+            check=True,
+        )
 
 
 def main() -> None:
@@ -62,13 +83,11 @@ def main() -> None:
             env=environment,
             check=True,
         )
-        subprocess.run(
-            [str(python), "-I", "-c", SMOKE], cwd=root, env=environment, check=True
-        )
         source = root / "source"
         with tarfile.open(sdists[0]) as archive:
             archive.extractall(source, filter="data")
         project = next(source.iterdir())
+        check_installed(python, project, environment)
         # Reuse approved build tools; the source build has no Git metadata and
         # cannot download upstream sources or Python build dependencies.
         environment["PIP_NO_INDEX"] = "1"
@@ -104,9 +123,7 @@ def main() -> None:
             env=environment,
             check=True,
         )
-        subprocess.run(
-            [str(python), "-I", "-c", SMOKE], cwd=root, env=environment, check=True
-        )
+        check_installed(python, project, environment)
 
 
 if __name__ == "__main__":

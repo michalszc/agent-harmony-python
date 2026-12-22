@@ -47,6 +47,14 @@ def check_wheel(path: Path, name: str, version: str) -> None:
             "agent_harmony/__init__.py",
             "agent_harmony/_core.pyi",
             "agent_harmony/py.typed",
+            "agent_harmony/space/__init__.py",
+            "agent_harmony/space/field.py",
+            "agent_harmony/space/field.pyi",
+            "agent_harmony/schedule/__init__.py",
+            "agent_harmony/schedule/base.py",
+            "agent_harmony/schedule/protocols.py",
+            "agent_harmony/schedule/schedule.py",
+            "agent_harmony/schedule/schedule.pyi",
             *(dist_info + "licenses/" + license_file for license_file in LICENSES),
         }
         if not required <= files:
@@ -61,7 +69,10 @@ def check_wheel(path: Path, name: str, version: str) -> None:
         wheel_metadata = BytesParser().parsebytes(wheel.read(dist_info + "WHEEL"))
         if wheel_metadata["Root-Is-Purelib"] != "false":
             raise ValueError("Native wheel must not be marked as pure Python")
-        if any(f.startswith(("external/", "cpp/", "tests/")) for f in files):
+        if any(
+            f.startswith(("external/", "cpp/", "tests/", "scripts/", "examples/"))
+            for f in files
+        ):
             raise ValueError("Wheel contains development-only sources")
 
 
@@ -73,6 +84,21 @@ def check_sdist(path: Path, name: str, version: str) -> None:
         files = {"/".join(m.name.split("/")[1:]) for m in members if m.isfile()}
         required = {
             "pyproject.toml",
+            "README.md",
+            "examples/game_of_life/main.py",
+            "examples/game_of_life/initial_states/LICENSE",
+            *(
+                f"examples/game_of_life/initial_states/{size}.txt"
+                for size in (10, 50, 100, 250, 500)
+            ),
+            "scripts/benchmark_game_of_life.py",
+            "scripts/experiments/game_of_life/build_cpp.py",
+            "scripts/experiments/game_of_life/compare.py",
+            "scripts/experiments/game_of_life/verify.py",
+            "scripts/experiments/game_of_life/timed.cpp",
+            "scripts/experiments/game_of_life/bulk.cpp",
+            "scripts/experiments/game_of_life/variants/original.py",
+            "scripts/experiments/game_of_life/variants/indexed.py",
             "CMakeLists.txt",
             "PKG-INFO",
             "cpp/bindings/CMakeLists.txt",

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import tarfile
 import zipfile
 from email.message import Message
 from importlib import util
@@ -49,10 +50,7 @@ def test_rejects_wheel_without_metadata(tmp_path: Path) -> None:
         CHECK.check_wheel(wheel, "agent-harmony", "0.0.0")
 
 
-@pytest.mark.parametrize(
-    "field", ["Summary", "Requires-Python", "License-Expression", "Classifier"]
-)
-def test_rejects_stale_metadata(field: str) -> None:
+def installed_metadata() -> Message:
     installed = metadata("agent-harmony")
     info = Message()
     for key in (
@@ -66,7 +64,44 @@ def test_rejects_stale_metadata(field: str) -> None:
     ):
         for value in installed.get_all(key, []):
             info[key] = value
+    return info
+
+
+@pytest.mark.parametrize(
+    "field", ["Summary", "Requires-Python", "License-Expression", "Classifier"]
+)
+def test_rejects_stale_metadata(field: str) -> None:
+    info = installed_metadata()
     del info[field]
     info[field] = "stale"
     with pytest.raises(ValueError, match=field):
         CHECK.check_metadata(info.as_bytes(), info["Name"], info["Version"])
+
+
+def test_sdist_requires_comparison_sources(tmp_path: Path) -> None:
+    path = tmp_path / "incomplete.tar.gz"
+    with tarfile.open(path, "w:gz") as archive:
+        archive.addfile(tarfile.TarInfo("package/PKG-INFO"))
+    with pytest.raises(ValueError, match=r"variants/original\.py") as error:
+        CHECK.check_sdist(path, "agent-harmony", "0.1.0")
+    for required in ("variants/indexed.py", "initial_states/500.txt", "compare.py"):
+        assert required in str(error.value)
+
+
+@pytest.mark.parametrize("extra", ["scripts/experiments/demo.py", "examples/main.py"])
+def test_wheel_rejects_experiments(tmp_path: Path, extra: str) -> None:
+    path = tmp_path / "extra.whl"
+    info = installed_metadata()
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("pkg.dist-info/METADATA", info.as_bytes())
+        archive.writestr("pkg.dist-info/WHEEL", "Root-Is-Purelib: false\n")
+        for license_file in CHECK.LICENSES:
+            archive.writestr("pkg.dist-info/licenses/" + license_file, "")
+        package = Path(__file__).parents[3] / "src/agent_harmony"
+        for source in package.rglob("*"):
+            if source.suffix in {".py", ".pyi", ".typed"}:
+                archive.write(source, source.relative_to(package.parent))
+        archive.writestr("agent_harmony/_core.so", "")
+        archive.writestr(extra, "")
+    with pytest.raises(ValueError, match="development-only"):
+        CHECK.check_wheel(path, info["Name"], info["Version"])

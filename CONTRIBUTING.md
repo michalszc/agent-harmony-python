@@ -145,7 +145,9 @@ sources fail the CMake configuration with initialization instructions.
 `check-install` installs the local wheel into a disposable environment outside
 the checkout with binary-only/no-index settings, then rebuilds and installs a
 wheel from the extracted sdist with dependency downloads disabled. It reuses
-approved build tools and does not replace the development `.venv`.
+approved build tools and does not replace the development `.venv`. Both installs
+run the README example and, on Unix, verify all four Python Game of Life
+variants from the extracted archive without repository history.
 
 `make clean` removes generated builds, distributions, docs, and caches while
 preserving source files, `.venv`, and the upstream submodule. Reinstall

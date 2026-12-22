@@ -8,6 +8,10 @@ come from revisions `8a647d7` and `d1e400f`. Keep these snapshots unchanged.
 The script derives the mask-only variant from the original and loads the final
 example from the working tree. All four use the same installed extension.
 
+Run `.venv/bin/python scripts/experiments/game_of_life/verify.py` to check
+all four Python models on the 10 × 10 board for ten epochs without Git
+or the native comparison binaries.
+
 Rebuilding the native comparisons still requires the reference repository
 and both pinned engine revisions in the submodule.
 
