@@ -1,13 +1,13 @@
 #pragma once
 
+#include "event_store.hpp"
+
 #include <nanobind/nanobind.h>
 
 #include <schedule/Schedule.hpp>
 
 #include <cstddef>
-#include <memory>
 #include <optional>
-#include <unordered_map>
 
 namespace agent_harmony::bindings {
 
@@ -49,9 +49,12 @@ struct Event {
     nb::object step_callback;
     nb::object advance_callback;
     nb::object active_callback;
-    Model& model;
+    // After retirement the event only needs the intrusive list link.
+    union {
+        Model* model;
+        Event* next_retired;
+    };
     bool repeating;
-    Event* next_retired = nullptr;
 };
 
 class Schedule {
@@ -86,7 +89,7 @@ private:
     TargetCallbackNames callback_names;
     // The native queue borrows event pointers. Keep their Python callbacks alive
     // through all phases of the selected batch.
-    std::unordered_map<Event*, std::unique_ptr<Event>> events;
+    EventStore<Event> events;
     std::optional<agh::Schedule<Model, Event>> native;
     std::size_t closed_epoch = 0;
     bool running = false;

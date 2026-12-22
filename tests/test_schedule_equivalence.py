@@ -195,3 +195,34 @@ def test_bound_method_wrapping_callable_object() -> None:
     state.queue.schedule_once(agent, 1)
     state.queue.step()
     assert state.trace == ["generic"]
+
+
+@pytest.mark.parametrize("size", [255, 256, 257, 1023, 1024, 1025, 4095, 4096, 4097])
+def test_growth_and_rollback_at_block_boundaries(size: int) -> None:
+    state = State()
+
+    class Agent:
+        def step(self, model: State) -> None:
+            model.trace.append("run")
+
+    class Reentrant:
+        @property
+        def step(self) -> Callable[[State], None]:
+            state.queue.schedule_repeating_many([agent] * size, state.queue.epoch)
+            return agent.step
+
+    agent = Agent()
+    state.queue.step()
+    for _ in range(3):
+        state.queue.schedule_once(Reentrant(), state.queue.epoch)
+        state.queue.step()
+        assert len(state.trace) == size + 1
+        state.trace.clear()
+        rejected = Agent()
+        ref = weakref.ref(rejected)
+        with pytest.raises(ValueError):
+            state.queue.schedule_once(rejected, state.queue.epoch - 1)
+        del rejected
+        assert ref() is None
+        state.queue = Schedule(state)
+        state.queue.step()

@@ -93,7 +93,7 @@ Event::Event(nb::object target, Model& model, bool repeating, const TargetCallba
     : target(std::move(target)), step_callback(callback(this->target, "step", names.step, true)),
       advance_callback(callback(this->target, "advance", names.advance)),
       active_callback(repeating ? callback(this->target, "is_active", names.is_active) : nb::object{}),
-      model(model), repeating(repeating) {}
+      model(&model), repeating(repeating) {}
 
 void Event::step(Model& state) {
     call_target(step_callback, state.state);
@@ -112,8 +112,9 @@ bool Event::isActive() {
 }
 
 void Event::retire() {
-    next_retired = model.retired;
-    model.retired = this;
+    auto* state = model;
+    next_retired = state->retired;
+    state->retired = this;
 }
 
 Schedule::Schedule(nb::object state)
@@ -135,14 +136,6 @@ void Schedule::schedule_repeating_many(nb::handle targets, std::size_t time, std
                                        std::size_t interval) {
     if (!interval) throw nb::value_error("Repeating events require a positive interval");
     require_open();
-    std::size_t size = 0;
-    if (PyList_CheckExact(targets.ptr())) size = PyList_GET_SIZE(targets.ptr());
-    else if (PyTuple_CheckExact(targets.ptr())) size = PyTuple_GET_SIZE(targets.ptr());
-    if (size && size <= events.max_size() - events.size() &&
-        events.size() + size > events.bucket_count()) {
-        events.reserve(events.size() + size);
-    }
-
     auto iterator = nb::iter(targets);
     while (auto* target = PyIter_Next(iterator.ptr())) {
         enqueue(nb::steal<nb::object>(target), time, order, interval);
@@ -158,13 +151,13 @@ int Schedule::traverse(PyObject* self, visitproc visit, void* arg) {
     Py_VISIT(schedule.model.before.ptr());
     Py_VISIT(schedule.model.after.ptr());
     Py_VISIT(schedule.model.stop.ptr());
-    for (const auto& [key, event] : schedule.events) {
-        Py_VISIT(event->target.ptr());
-        Py_VISIT(event->step_callback.ptr());
-        Py_VISIT(event->advance_callback.ptr());
-        Py_VISIT(event->active_callback.ptr());
-    }
-    return 0;
+    return schedule.events.traverse([&](const Event& event) -> int {
+        Py_VISIT(event.target.ptr());
+        Py_VISIT(event.step_callback.ptr());
+        Py_VISIT(event.advance_callback.ptr());
+        Py_VISIT(event.active_callback.ptr());
+        return 0;
+    });
 }
 
 int Schedule::clear(PyObject* self) {
@@ -178,15 +171,15 @@ void Schedule::require_open() const {
 
 void Schedule::enqueue(nb::object target, std::size_t time, std::size_t order, std::size_t interval) {
     require_open();
-    auto event = std::make_unique<Event>(std::move(target), model, interval != 0, callback_names);
+    // Attribute lookup can reenter or close the schedule. Resolve on the stack.
+    Event pending(std::move(target), model, interval != 0, callback_names);
     require_open();
-    auto* key = event.get();
-    events.emplace(key, std::move(event));
+    auto& event = events.insert(std::move(pending));
     try {
-        if (interval) native->scheduleRepeating(*key, time, order, interval);
-        else native->scheduleOnce(*key, time, order);
+        if (interval) native->scheduleRepeating(event, time, order, interval);
+        else native->scheduleOnce(event, time, order);
     } catch (...) {
-        auto removed = events.extract(key);
+        events.release(event);
         throw;
     }
 }
@@ -198,7 +191,7 @@ void Schedule::step_batch() {
     // so a target finalizer can safely register another event.
     while (auto* event = model.retired) {
         model.retired = event->next_retired;
-        auto removed = events.extract(event);
+        events.release(*event);
     }
 }
 
