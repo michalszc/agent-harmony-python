@@ -1,0 +1,40 @@
+diff --git a/cpp/bindings/schedule/event_store.hpp b/cpp/bindings/schedule/event_store.hpp
+index 57d3102..49d0b04 100644
+--- a/cpp/bindings/schedule/event_store.hpp
++++ b/cpp/bindings/schedule/event_store.hpp
+@@ -8 +8 @@
+-#include <optional>
++#include <memory>
+@@ -26 +26 @@ class EventStore {
+-        Entry(Event&& event, Iterator owner, Index slot)
++        Entry(Event&& event, Iterator owner, Index slot) noexcept
+@@ -31,0 +32,7 @@ class EventStore {
++    // Only slots marked in Block::live contain constructed entries.
++    union Slot {
++        Slot() noexcept {}
++        ~Slot() {}
++        Entry entry;
++    };
++
+@@ -33 +40 @@ class EventStore {
+-        std::array<std::optional<Entry>, Capacity> slots;
++        std::array<Slot, Capacity> slots;
+@@ -38,0 +46,9 @@ class EventStore {
++        ~Block() {
++            for (std::size_t word = 0; word < live.size(); ++word) {
++                for (auto bits = live[word]; bits; bits &= bits - 1) {
++                    const auto i = word * 64 + std::countr_zero(bits);
++                    std::destroy_at(&slots[i].entry);
++                }
++            }
++        }
++
+@@ -57 +73 @@ public:
+-        auto& entry = block->slots[index].emplace(std::move(event), block, index);
++        auto& entry = *std::construct_at(&block->slots[index].entry, std::move(event), block, index);
+@@ -69 +85 @@ public:
+-        block->slots[index].reset();
++        std::destroy_at(&entry);
+@@ -81 +97 @@ public:
+-                    if (int result = visit(*block.slots[i])) return result;
++                    if (int result = visit(block.slots[i].entry)) return result;

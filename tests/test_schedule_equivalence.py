@@ -197,7 +197,10 @@ def test_bound_method_wrapping_callable_object() -> None:
     assert state.trace == ["generic"]
 
 
-@pytest.mark.parametrize("size", [255, 256, 257, 1023, 1024, 1025, 4095, 4096, 4097])
+@pytest.mark.parametrize(
+    "size",
+    [63, 64, 65, 255, 256, 257, 511, 512, 513, 1023, 1024, 1025, 4095, 4096, 4097],
+)
 def test_growth_and_rollback_at_block_boundaries(size: int) -> None:
     state = State()
 
