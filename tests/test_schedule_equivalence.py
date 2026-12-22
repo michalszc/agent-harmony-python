@@ -226,3 +226,56 @@ def test_growth_and_rollback_at_block_boundaries(size: int) -> None:
         assert ref() is None
         state.queue = Schedule(state)
         state.queue.step()
+
+
+def test_sparse_survivors_and_collection_across_reused_blocks() -> None:
+    state = State()
+
+    class Agent:
+        def __init__(self, keep: bool) -> None:
+            self.keep = keep
+            self.owner = state.queue
+
+        def step(self, model: State) -> None:
+            assert self.owner is model.queue
+
+        def is_active(self) -> bool:
+            return self.keep
+
+    survivors: list[weakref.ReferenceType[Agent]] = []
+    for epoch in range(1, 9):
+        agents = [Agent(i % 256 == 0) for i in range(4096)]
+        survivors.extend(weakref.ref(a) for a in agents if a.keep)
+        retired = [weakref.ref(a) for a in agents if not a.keep]
+        state.queue.schedule_repeating_many(agents, epoch)
+        del agents
+        state.queue.step()
+        gc.collect()
+        assert all(ref() is None for ref in retired)
+        assert all(ref() is not None for ref in survivors)
+    state.queue = Schedule(state)
+    gc.collect()
+    assert all(ref() is None for ref in survivors)
+
+
+def test_collection_and_registration_while_releasing_last_block() -> None:
+    state = State()
+
+    class Replacement:
+        def step(self, model: State) -> None:
+            model.trace.append("replacement")
+
+    class Finalizer:
+        def step(self, model: State) -> None:
+            pass
+
+        def __del__(self) -> None:
+            gc.collect()
+            state.queue.schedule_repeating_many(
+                [Replacement()] * 513, state.queue.epoch
+            )
+
+    state.queue.schedule_once(Finalizer(), 1)
+    state.queue.step()
+    state.queue.step()
+    assert state.trace == ["replacement"] * 513
