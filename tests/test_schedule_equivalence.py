@@ -5,7 +5,7 @@ import random
 import sys
 import weakref
 from collections.abc import Callable
-from functools import wraps
+from functools import update_wrapper
 from types import FrameType
 
 import pytest
@@ -106,10 +106,10 @@ def test_mixed_callable_types_and_tracing() -> None:
             model.trace.append(cls.__name__)
 
     class Decorated:
-        @wraps(record)
         def step(self, model: State) -> None:
             record(model)
 
+    update_wrapper(Decorated.step, record)
     seen: list[str] = []
 
     def profile(frame: FrameType, event: str, arg: object) -> None:
@@ -118,7 +118,7 @@ def test_mixed_callable_types_and_tracing() -> None:
 
     state.queue.schedule_once(Static(), 1)
     state.queue.schedule_once(Class(), 1)
-    state.queue.schedule_once(Decorated(), 1)  # type: ignore[arg-type]
+    state.queue.schedule_once(Decorated(), 1)
     previous = sys.getprofile()
     try:
         sys.setprofile(profile)
