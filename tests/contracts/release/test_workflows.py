@@ -261,10 +261,37 @@ def test_ci_checks_release_automation_changes() -> None:
     checks = ci["jobs"]["quality-checks"]["strategy"]["matrix"]["check"]
     assert {"lint", "format-check", "type-check", "test"} <= set(checks)
     makefile = (ROOT / "Makefile").read_text()
-    assert "ruff check src/ tests/ scripts/" in makefile
-    assert "ruff format --diff src/ tests/ scripts/" in makefile
-    assert "mypy src/agent_harmony/ tests/ scripts/" in makefile
+    for command in (
+        "ruff check",
+        "ruff check --fix",
+        "ruff format",
+        "ruff format --diff",
+        "mypy",
+    ):
+        source = "src/agent_harmony/" if command == "mypy" else "src/"
+        assert f"{command} {source} tests/ scripts/ examples/ benchmarks/" in makefile
     assert "pytest $(TEST_PATH) $(PYTEST_ARGS)" in makefile
+
+
+def test_benchmark_is_opt_in() -> None:
+    output = subprocess.check_output(
+        [
+            "make",
+            "-n",
+            "benchmark",
+            "BENCHMARK=game_of_life",
+            "BENCHMARK_ARGS=--size 10 --epochs 2",
+        ],
+        cwd=ROOT,
+        text=True,
+    )
+    assert "benchmarks/game_of_life.py --size 10 --epochs 2" in output
+    assert "benchmarks/" not in subprocess.check_output(
+        ["make", "-n", "test"], cwd=ROOT, text=True
+    )
+    for job in workflow("ci")["jobs"].values():
+        for step in job["steps"]:
+            assert "make benchmark" not in step.get("run", "")
 
 
 def test_ci_combines_compatibility_with_wheel_builds() -> None:
@@ -289,6 +316,9 @@ def test_ci_combines_compatibility_with_wheel_builds() -> None:
     ("path", "expected"),
     [
         ("README.md", False),
+        ("benchmarks/schedule.py", True),
+        ("benchmarks/README.md", False),
+        ("experiments/local.py", False),
         ("CONTRIBUTING.md", False),
         ("NOTICE", False),
         ("LICENSE-UPSTREAM", False),

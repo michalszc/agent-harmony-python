@@ -1,10 +1,12 @@
-.PHONY: help install install-tools install-dev install-wheel submodules check ci-check test test-verbose lint lint-fix format format-check type-check build check-build check-install wheels publish-test publish ci-publish validate-version release-metadata release-select-commit release docs docs-serve hooks-check clean
+.PHONY: help install install-tools install-dev install-wheel submodules check ci-check benchmark test test-verbose lint lint-fix format format-check type-check build check-build check-install wheels publish-test publish ci-publish validate-version release-metadata release-select-commit release docs docs-serve hooks-check clean
 .DEFAULT_GOAL := help
 
 # Prefer the existing environment; CI and callers may override explicitly.
 PYTHON := $(if $(wildcard .venv/bin/python),.venv/bin/python,$(if $(wildcard .venv/Scripts/python.exe),.venv/Scripts/python.exe,python))
 INSTALL_ARGS ?=
 TEST_PATH ?= tests/
+BENCHMARK ?= schedule
+BENCHMARK_ARGS ?=
 PYTEST_ARGS ?=
 VALIDATE_VERSION_ARGS ?= --offline
 TWINE_UPLOAD_ARGS ?=
@@ -43,6 +45,9 @@ check: lint format-check type-check test validate-version docs hooks-check ## Ru
 ci-check: ## Run a check with a CI summary
 	@bash scripts/ci/run_check.sh "$(CHECK)"
 
+benchmark: ## Run one benchmark (default schedule, override BENCHMARK and BENCHMARK_ARGS)
+	@$(PYTHON) benchmarks/$(BENCHMARK).py $(BENCHMARK_ARGS)
+
 test: ## Run tests (override TEST_PATH or PYTEST_ARGS to select)
 	$(PYTHON) -m pytest $(TEST_PATH) $(PYTEST_ARGS)
 
@@ -50,19 +55,19 @@ test-verbose: ## Run tests with verbose output
 	$(PYTHON) -m pytest $(TEST_PATH) $(PYTEST_ARGS) -v
 
 lint: ## Check Python lint rules
-	$(PYTHON) -m ruff check src/ tests/ scripts/ examples/
+	$(PYTHON) -m ruff check src/ tests/ scripts/ examples/ benchmarks/
 
 lint-fix: ## Apply Python lint fixes
-	$(PYTHON) -m ruff check --fix src/ tests/ scripts/ examples/
+	$(PYTHON) -m ruff check --fix src/ tests/ scripts/ examples/ benchmarks/
 
 format: ## Format Python code
-	$(PYTHON) -m ruff format src/ tests/ scripts/ examples/
+	$(PYTHON) -m ruff format src/ tests/ scripts/ examples/ benchmarks/
 
 format-check: ## Check Python formatting
-	$(PYTHON) -m ruff format --diff src/ tests/ scripts/ examples/
+	$(PYTHON) -m ruff format --diff src/ tests/ scripts/ examples/ benchmarks/
 
 type-check: ## Run strict Python type checks
-	$(PYTHON) -m mypy src/agent_harmony/ tests/ scripts/ examples/
+	$(PYTHON) -m mypy src/agent_harmony/ tests/ scripts/ examples/ benchmarks/
 
 build: ## Build an sdist, then build its wheel
 	$(PYTHON) -m build
