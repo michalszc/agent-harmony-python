@@ -15,6 +15,7 @@ def test_clean_preserves_sources_and_environment(tmp_path: Path) -> None:
     preserved = [
         ".venv/marker",
         ".git/marker",
+        "experiments/local.py",
         "documentation/index.md",
         "examples/game_of_life/main.py",
         "examples/game_of_life/initial_states/10.txt",

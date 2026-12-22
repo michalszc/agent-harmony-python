@@ -225,3 +225,6 @@ __marimo__/
 # Generated MkDocs site; sources remain in documentation/.
 /docs/
 *.pyd
+
+# Local development experiments
+/experiments/

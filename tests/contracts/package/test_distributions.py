@@ -78,17 +78,33 @@ def test_rejects_stale_metadata(field: str) -> None:
         CHECK.check_metadata(info.as_bytes(), info["Name"], info["Version"])
 
 
-def test_sdist_requires_comparison_sources(tmp_path: Path) -> None:
+def test_sdist_requires_game_of_life(tmp_path: Path) -> None:
     path = tmp_path / "incomplete.tar.gz"
     with tarfile.open(path, "w:gz") as archive:
         archive.addfile(tarfile.TarInfo("package/PKG-INFO"))
-    with pytest.raises(ValueError, match=r"variants/original\.py") as error:
+    with pytest.raises(ValueError, match=r"initial_states/500\.txt") as error:
         CHECK.check_sdist(path, "agent-harmony", "0.1.0")
-    for required in ("variants/indexed.py", "initial_states/500.txt", "compare.py"):
+    for required in ("initial_states/LICENSE", "examples/game_of_life/main.py"):
         assert required in str(error.value)
 
 
-@pytest.mark.parametrize("extra", ["scripts/experiments/demo.py", "examples/main.py"])
+def test_sdist_rejects_experiments(tmp_path: Path) -> None:
+    path = tmp_path / "extra.tar.gz"
+    with tarfile.open(path, "w:gz") as archive:
+        archive.addfile(tarfile.TarInfo("package/experiments/demo.py"))
+    with pytest.raises(ValueError, match="excluded development files"):
+        CHECK.check_sdist(path, "agent-harmony", "0.1.0")
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        "experiments/demo.py",
+        "benchmarks/demo.py",
+        "examples/main.py",
+        "scripts/demo.py",
+    ],
+)
 def test_wheel_rejects_experiments(tmp_path: Path, extra: str) -> None:
     path = tmp_path / "extra.whl"
     info = installed_metadata()

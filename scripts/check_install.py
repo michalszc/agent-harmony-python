@@ -42,14 +42,6 @@ def check_installed(python: Path, project: Path, environment: dict[str, str]) ->
     )
     if output.strip() != "(2, 0)":
         raise ValueError(f"Unexpected README output: {output!r}")
-    if sys.platform != "win32":
-        # The comparison reports peak RSS via the Unix resource module.
-        subprocess.run(
-            [*command, "scripts/experiments/game_of_life/verify.py"],
-            cwd=project,
-            env=environment,
-            check=True,
-        )
 
 
 def main() -> None:

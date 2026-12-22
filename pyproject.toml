@@ -72,6 +72,7 @@ sdist.include = [
     "/external/agent-harmony/LICENSE",
 ]
 sdist.exclude = [
+    "/experiments/**",
     "/.venv/**", "/build/**", "/dist/**", "/site/**", "/docs/**", "/wheelhouse/**",
     "**/__pycache__/**", "**/*.pyc", "**/.git", "**/.git/**",
 ]

@@ -70,7 +70,17 @@ def check_wheel(path: Path, name: str, version: str) -> None:
         if wheel_metadata["Root-Is-Purelib"] != "false":
             raise ValueError("Native wheel must not be marked as pure Python")
         if any(
-            f.startswith(("external/", "cpp/", "tests/", "scripts/", "examples/"))
+            f.startswith(
+                (
+                    "external/",
+                    "cpp/",
+                    "tests/",
+                    "scripts/",
+                    "examples/",
+                    "benchmarks/",
+                    "experiments/",
+                )
+            )
             for f in files
         ):
             raise ValueError("Wheel contains development-only sources")
@@ -82,6 +92,9 @@ def check_sdist(path: Path, name: str, version: str) -> None:
         if any(m.issym() or m.islnk() or m.isdev() for m in members):
             raise ValueError("Source archive contains links or special files")
         files = {"/".join(m.name.split("/")[1:]) for m in members if m.isfile()}
+        forbidden = {".git", ".venv", "SFML", "__pycache__", "experiments"}
+        if any(forbidden.intersection(Path(f).parts) for f in files):
+            raise ValueError("Source archive contains excluded development files")
         required = {
             "pyproject.toml",
             "README.md",
@@ -92,13 +105,6 @@ def check_sdist(path: Path, name: str, version: str) -> None:
                 for size in (10, 50, 100, 250, 500)
             ),
             "scripts/benchmark_game_of_life.py",
-            "scripts/experiments/game_of_life/build_cpp.py",
-            "scripts/experiments/game_of_life/compare.py",
-            "scripts/experiments/game_of_life/verify.py",
-            "scripts/experiments/game_of_life/timed.cpp",
-            "scripts/experiments/game_of_life/bulk.cpp",
-            "scripts/experiments/game_of_life/variants/original.py",
-            "scripts/experiments/game_of_life/variants/indexed.py",
             "CMakeLists.txt",
             "PKG-INFO",
             "cpp/bindings/CMakeLists.txt",
@@ -114,9 +120,6 @@ def check_sdist(path: Path, name: str, version: str) -> None:
         }
         if not required <= files:
             raise ValueError(f"Missing sdist files: {required - files}")
-        forbidden = {".git", ".venv", "SFML", "__pycache__"}
-        if any(forbidden.intersection(Path(f).parts) for f in files):
-            raise ValueError("Source archive contains excluded development files")
         metadata = next(m for m in members if m.name.endswith("/PKG-INFO"))
         stream = archive.extractfile(metadata)
         if stream is None:
