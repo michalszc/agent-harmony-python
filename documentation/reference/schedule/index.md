@@ -36,6 +36,28 @@ A bitmap tracks live slots for garbage collection and reuse. Retirement waits
 until the engine finishes the batch. The binding detaches references before
 releasing them so that a finalizer can register another event safely.
 
+The array of slots has a separate allocation from the bitmap and list
+links. This keeps 256 slots of 64 bytes within a 16 KiB allocation on the
+tested macOS arm64 build. The benefit depends on allocator size classes.
+The event still owns the original bound methods, even if their underlying
+functions are shared by every agent.
+
+### Optional callback lookup
+
+On CPython 3.12, an absent optional hook usually raises an internal
+`AttributeError` during registration. After a miss, the binding checks for
+absence directly on small slotted types with ordinary attribute lookup.
+It checks the current class and bases again for each candidate. The hint
+never supplies a cached callback or a cached answer about a class.
+
+The shortcut applies only to dictionary-free instances with at most three
+entries in the method resolution order, including `object`. Each inspected
+class namespace can have at most 12 entries. If a name is present or
+absence is uncertain, Python resolves it normally. Descriptors, dynamic
+attribute handlers and instance overrides retain their lookup behavior.
+CPython 3.13 and newer already provide optional attribute lookup and use
+the existing implementation.
+
 ## Measuring performance
 
 From the repository root, run `python scripts/benchmark_schedule.py` with the
@@ -44,6 +66,56 @@ script prints median registration and execution times in milliseconds over
 seven runs. It excludes target construction, board initialization and output
 hashing. Compare the final epoch and number of spawned events, or the final
 board hash for Game of Life, before comparing times.
+
+### Registration and memory
+
+Run `python scripts/benchmark_callback_storage.py --size 250000 --cases one two three`
+for isolated registrations with one, two or three supplied hooks.
+Each worker validates phase counts and target release. The Python lookup
+probes run separately after timing and sample up to 10,000 fresh targets.
+They do not measure native enqueue time. Use `--trace --trials 1` separately
+to inspect retained Python allocations. Tracing changes timing and RSS.
+
+The following medians compare `1e79cb9` with the separate-array layout
+selected for `88fea13` on macOS arm64 with CPython 3.12.11. Each row uses nine randomly ordered pairs of fresh processes
+with 100,000 registrations from `scripts/benchmark_schedule.py`. Times are
+milliseconds. The step-only and two-hook agents have simple slotted classes.
+
+| Workload | Register before | Register after | Execute before | Execute after |
+| --- | ---: | ---: | ---: | ---: |
+| Step only | 43.02 | 9.65 | 29.84 | 29.66 |
+| Step and advance | 26.36 | 12.67 | 51.54 | 51.18 |
+| Three hooks | 11.12 | 11.41 | 82.49 | 82.53 |
+| Mixed types | 27.10 | 27.29 | 55.24 | 54.66 |
+| Mixed intervals | 53.45 | 20.44 | 39.95 | 38.73 |
+| One-time events on separate ticks | 32.52 | 15.93 | 20.73 | 20.00 |
+
+The improvement comes from avoiding repeated failed lookups. The deeper
+Game of Life class hierarchy takes the fallback path. Registration for
+250,000 cells stayed near 74 ms on this interpreter. In seven fresh pairs
+over 100 ticks, execution took 2.44 s before and 2.41 s after. Peak process
+RSS went from 185.2 to 182.0 MiB. Boards matched the C++ reference at
+10 and 100 ticks for all five bundled grid sizes.
+
+In seven fresh runs of `scripts/benchmark_schedule_memory.py --size 250000`,
+the median peak RSS increase during three-hook registration fell from
+89.73 to 84.75 MiB. Captured bound methods still account for about
+45.8 MiB of Python allocations at that size. The prototypes in
+`scripts/experiments/callback_storage` saved more memory but changed
+observable method lifetimes and increased registration time. Their README
+describes the compatibility tests and measurements.
+
+For a cross-version comparison, the callback storage benchmark counted
+phase calls on 250,000 slotted agents with `step` and `advance`. These are
+seven paired fresh-process medians per version on the same host. Memory
+columns show the increase in peak RSS during registration. The timing
+range across the seven optimized CPython 3.12 runs was 30.73–32.84 ms.
+
+| CPython | Register before (ms) | Register after (ms) | Before (MiB) | After (MiB) |
+| --- | ---: | ---: | ---: | ---: |
+| 3.12.11 | 64.97 | 31.76 | 74.23 | 69.20 |
+| 3.13.18 | 24.32 | 23.96 | 74.13 | 69.25 |
+| 3.14.8 | 24.10 | 23.66 | 73.80 | 69.09 |
 
 ### Earlier engine comparison
 
